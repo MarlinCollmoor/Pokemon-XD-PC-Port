@@ -5,6 +5,7 @@
 #include "xd_gen4_abilities.h"
 #include "xd_xg.h"
 #include "xd_mod_battle.h"
+#include "xd_hard_mode.h"
 
 #include <cstdint>
 #include "port_addr_window.h"
@@ -195,6 +196,7 @@ int32_t fightSeqWazaDamageCalc(void* attacker, void* defender, void* attackSide,
       }
     }
   }
+  iryoku = xd::hard::ReversePower(attacker, waza, iryoku);
   int32_t damage = PortXD_RealDamageCalc(attacker, defender, attackSide, waza, iryoku, zokusei);
   if (xd::modbattle::Active() && attacker != nullptr && defender != nullptr && damage > 2) {
     const uint16_t modType = zokusei < 0 ? wazaDB_GetZokuseiDataId(waza) : static_cast<uint16_t>(zokusei);

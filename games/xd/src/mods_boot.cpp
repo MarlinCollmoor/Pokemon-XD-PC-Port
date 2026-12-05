@@ -27,6 +27,7 @@
 #include "common_script.h"
 #include "xd_mod_battle.h"
 #include "xd_mod_assets.h"
+#include "xd_hard_mode.h"
 
 #include <mods.h>
 #include <mod_layout.h>
@@ -720,6 +721,7 @@ extern "C" bool PortXD_LoadMods(void) {
   xd::modern::Prepare(xd::pt::BootModernTypes(), xd::gen4::Loaded(), gen4Files);
   xd::rulegen::PrepareNumbers(xd::gen4::Loaded() ? xd::pt::BootRuleGen() : 3, gen4Files);
   xd::rulegen::PrepareLearnsets(xd::gen4::Loaded() ? xd::pt::BootLearnsetGen() : 3, gen4Files);
+  xd::hard::ReadSettings("start");
   {
     std::string layers = "base disc";
     if (std::strcmp(xd::languages::Active()->id, "us") != 0) layers += std::string(" > Languages (") + xd::languages::Active()->name + ")";
@@ -733,10 +735,11 @@ extern "C" bool PortXD_LoadMods(void) {
     if (xd::modern::Loaded()) layers += " > Modern types (Fairy)";
     if (xd::rulegen::LearnsetsLoaded() >= 4) layers += " > Level-up moves (Gen " + std::to_string(xd::rulegen::LearnsetsLoaded()) + ")";
     if (!randomizerCode.empty()) layers += " > Randomizer " + randomizerCode;
+    layers += xd::hard::LayerText();
     std::fprintf(stderr, "[mods] built-in layers: %s (user mods are applied before them; conflicts are reported only for user mods)\n",
                  layers.c_str());
   }
-  if (!randomizerCode.empty() || !gen4Files.empty() || !moreShadowsText.empty() || !editorShadows.empty()) {
+  if (!randomizerCode.empty() || !gen4Files.empty() || !moreShadowsText.empty() || !editorShadows.empty() || xd::hard::WantsData()) {
     options.generateData = [randomizerCode, gen4Files, moreShadowsText, editorShadows](const em::DataCatalog& catalog, const em::EntryReader& read,
                                                        std::vector<em::DataModFile>& out, std::string& error) {
       namespace xr = xd::randomizer;
@@ -770,7 +773,10 @@ extern "C" bool PortXD_LoadMods(void) {
           }
         }
       }
-      if (randomizerCode.empty()) return MakeLater(catalog, read, moreShadowsText, nullptr, editorShadows, out, error);
+      if (randomizerCode.empty()) {
+        if (!MakeLater(catalog, read, moreShadowsText, nullptr, editorShadows, out, error)) return false;
+        return xd::hard::Generate(catalog, read, gen4Files, false, out, error);
+      }
       engine::randomizer::Settings s;
       xr::ApplyStyle(s, xr::Style::Classic);
       bool seedOnly = false;
@@ -853,7 +859,8 @@ extern "C" bool PortXD_LoadMods(void) {
       std::fprintf(stderr, "[randomizer] %s: %zu number(s) changed (spoiler log: %ls)\n", r.code.c_str(), r.mod.Count(),
                    (folder / "spoiler.txt").wstring().c_str());
       xd::pt::RandomizerMade(madeCode);
-      return MakeLater(catalog, read, moreShadowsText, &r, editorShadows, out, error);
+      if (!MakeLater(catalog, read, moreShadowsText, &r, editorShadows, out, error)) return false;
+      return xd::hard::Generate(catalog, read, gen4Files, true, out, error);
     };
   }
   std::error_code ec;

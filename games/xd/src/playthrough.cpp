@@ -8,6 +8,7 @@
 #include "discord_presence.h"
 #include "stream_overlay.h"
 #include "xd_challenges.h"
+#include "xd_hard_mode.h"
 #include "xd_shiny.h"
 #include "xd_exp_share.h"
 #include "xd_starter.h"
@@ -1896,6 +1897,7 @@ void PortXD_PlaythroughFrame(void) {
   }
   xd::speedrun::Frame();
   xd::challenges::Frame();
+  xd::hard::Frame();
   xd::forms::PlateFrame();
   xd::forms::MoveFrame();
   if (sRestartNow) {

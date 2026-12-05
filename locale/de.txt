@@ -9951,6 +9951,36 @@
 = How many times faster a Shadow Pokemon's heart opens (walking, battling, the Purify Chamber). 1 is the original.
 > Um wie viel schneller sich das Herz eines Crypto-Pokémon öffnet (beim Gehen, Kämpfen, in der Läuterkammer). 1 ist das Original.
 
+= Harder: smarter trainers
+> Schwerer: klügere Trainer
+
+= The story trainers battle with the trainer AI that Pokemon XG gives them (the Orre Colosseum's): they work out the damage of their moves, look at types and abilities, choose their target and switch out of a bad match-up. In the original most of them choose without working out damage and none of them ever switches. Works with a save you already have. Takes effect the next time the game starts. Never on Pokemon XG or in Original.
+> Die Trainer der Geschichte kämpfen mit der Trainer-KI, die Pokémon XG ihnen gibt (die des Orre-Kolosseums): Sie berechnen den Schaden ihrer Attacken, achten auf Typen und Fähigkeiten, wählen ihr Ziel und wechseln aus einem schlechten Duell aus. Im Original wählen die meisten, ohne den Schaden zu berechnen, und keiner wechselt je aus. Funktioniert auch mit einem Spielstand, den du schon hast. Wirkt beim nächsten Spielstart. Nie auf Pokémon XG oder im Original.
+
+= Harder: foes' Shadow Pokemon go into Reverse Mode
+> Schwerer: Crypto-Pokémon der Gegner fallen in den Umkehr-Modus
+
+= As in Pokemon XG: the other trainers' Shadow Pokemon can go into Reverse Mode too, not only yours. A Pokemon in Reverse Mode hits 30% harder and loses 1/8 of its HP at the end of each turn (1/16 in the original). This counts for your own Shadow Pokemon as well. Not in online battles. Takes effect the next time the game starts.
+> Wie in Pokémon XG: Auch die Crypto-Pokémon der anderen Trainer können in den Umkehr-Modus fallen, nicht nur deine. Ein Pokémon im Umkehr-Modus trifft 30 % stärker und verliert am Ende jeder Runde 1/8 seiner KP (im Original 1/16). Das gilt auch für deine eigenen Crypto-Pokémon. Nicht in Online-Kämpfen. Wirkt beim nächsten Spielstart.
+
+= Harder: experience scaled by level
+> Schwerer: Erfahrung nach Level gestaffelt
+
+= Pokemon XG's experience: beating a Pokemon of a lower level than yours gives much less experience, a higher one more, so your team can't easily grow far past the story's levels. Not in online battles. Takes effect the next time the game starts.
+> Die Erfahrung von Pokémon XG: Ein Pokémon mit niedrigerem Level als deines zu besiegen bringt viel weniger Erfahrung, ein höheres mehr. So wächst dein Team nicht so leicht weit über die Level der Geschichte hinaus. Nicht in Online-Kämpfen. Wirkt beim nächsten Spielstart.
+
+= Harder: stronger weak Pokemon (base stats)
+> Schwerer: stärkere schwache Pokémon (Basiswerte)
+
+= Weak Pokemon get better base stats: 154 of the game's own (the list of the Pokemon Grand Colosseum romhack: Delibird, Pikachu, Corsola, Sableye, Farfetch'd, Ledian and many more) and 24 of the Gen 4-7 Pokemon (Kricketune, Bibarel, Chatot, Watchog, Liepard...). Trainers' and wild Pokemon have them at once; the Pokemon in your party get them outside a battle (a Pokemon in the PC when it joins the party; a Shadow Pokemon once it is purified). Turned off again, your Pokemon keep them until they grow a level. Online battles need the same choice on both sides. Takes effect the next time the game starts.
+> Schwache Pokémon bekommen bessere Basiswerte: 154 aus dem Spiel selbst (die Liste des Romhacks Pokémon Grand Colosseum: Botogel, Pikachu, Corasonn, Zobiris, Porenta, Ledian und viele mehr) und 24 der Pokémon der 4. bis 7. Generation (Zirpeise, Bidifas, Plaudagei, Kukmarda, Kleoparda ...). Die Pokémon von Trainern und wilde Pokémon haben sie sofort; die Pokémon in deinem Team bekommen sie außerhalb eines Kampfes (ein Pokémon aus dem PC, sobald es ins Team kommt; ein Crypto-Pokémon, sobald es geläutert ist). Wieder ausgeschaltet, behalten deine Pokémon sie, bis sie ein Level aufsteigen. Online-Kämpfe brauchen auf beiden Seiten dieselbe Wahl. Wirkt beim nächsten Spielstart.
+
+= Harder: tougher trainer teams
+> Schwerer: stärkere Trainer-Teams
+
+= The story trainers' Pokemon get individual values that rise with their level (all 31 from level 50), effort values in their best stats, a nature that suits them and an item when they hold none (a berry, Leftovers or the item of their type). In the original they have none of these. Their species, levels and moves stay; Shadow Pokemon stay as they are. Takes effect the next time the game starts.
+> Die Pokémon der Trainer der Geschichte bekommen Individualwerte, die mit ihrem Level steigen (ab Level 50 alle 31), Fleißpunkte in ihren besten Werten, ein passendes Wesen und ein Item, wenn sie keines tragen (eine Beere, Überreste oder das Item ihres Typs). Im Original haben sie nichts davon. Art, Level und Attacken bleiben; Crypto-Pokémon bleiben, wie sie sind. Wirkt beim nächsten Spielstart.
+
 = The language of the game's texts, menus and pictures. English (US) is the USA game as it is. The others come from the European (PAL) copy of the game, added on the launcher's Extra assets page ("Languages (from the European disc)"), and Japanese from the Japanese copy ("Japanese (from the Japanese disc)"); a language the pack doesn't have falls back to English. Applies the next time the game starts. It changes only text and pictures, not how the game plays.
 > Die Sprache der Texte, Menüs und Bilder des Spiels. Englisch (US) ist das USA-Spiel, wie es ist. Die anderen stammen von der europäischen (PAL) Kopie des Spiels, die auf der Seite Zusätzliche Inhalte des Launchers hinzugefügt wird („Sprachen (von der europäischen Disc)“), und Japanisch von der japanischen Kopie („Japanisch (von der japanischen Disc)“); eine Sprache, die das Paket nicht hat, fällt auf Englisch zurück. Gilt beim nächsten Start des Spiels. Es ändert nur Texte und Bilder, nicht den Spielablauf.
 

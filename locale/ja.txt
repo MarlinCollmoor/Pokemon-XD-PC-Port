@@ -9950,6 +9950,36 @@
 = How many times faster a Shadow Pokemon's heart opens (walking, battling, the Purify Chamber). 1 is the original.
 > ダークポケモンのこころが開く速さが何倍になるか(歩く、戦う、きよめの間)。1が元の速さです。
 
+= Harder: smarter trainers
+> むずかしく: かしこい トレーナー
+
+= The story trainers battle with the trainer AI that Pokemon XG gives them (the Orre Colosseum's): they work out the damage of their moves, look at types and abilities, choose their target and switch out of a bad match-up. In the original most of them choose without working out damage and none of them ever switches. Works with a save you already have. Takes effect the next time the game starts. Never on Pokemon XG or in Original.
+> ストーリーの トレーナーが ポケモンXGの トレーナーAI(オーレコロシアムの もの)で たたかいます: わざの ダメージを 計算し、タイプと とくせいを 見て、ねらう あいてを えらび、ふりな たいめんでは ポケモンを いれかえます。オリジナルでは ほとんどが ダメージを 計算せずに えらび、いれかえる トレーナーは いません。いまある セーブでも つかえます。つぎに ゲームを 起動したときから。ポケモンXGと オリジナルでは つかえません。
+
+= Harder: foes' Shadow Pokemon go into Reverse Mode
+> むずかしく: あいての ダークポケモンも リバースモードに
+
+= As in Pokemon XG: the other trainers' Shadow Pokemon can go into Reverse Mode too, not only yours. A Pokemon in Reverse Mode hits 30% harder and loses 1/8 of its HP at the end of each turn (1/16 in the original). This counts for your own Shadow Pokemon as well. Not in online battles. Takes effect the next time the game starts.
+> ポケモンXGと おなじく、あなたの ポケモンだけでなく ほかの トレーナーの ダークポケモンも リバースモードに なります。リバースモードの ポケモンは 30% つよく こうげきし、ターンの おわりに HPの 1/8を うしないます(オリジナルでは 1/16)。あなたの ダークポケモンも おなじです。オンライン対戦では はたらきません。つぎに ゲームを 起動したときから。
+
+= Harder: experience scaled by level
+> むずかしく: レベルに おうじた けいけんち
+
+= Pokemon XG's experience: beating a Pokemon of a lower level than yours gives much less experience, a higher one more, so your team can't easily grow far past the story's levels. Not in online battles. Takes effect the next time the game starts.
+> ポケモンXGの けいけんち: じぶんより レベルの ひくい ポケモンを たおすと けいけんちが ずっと すくなく、たかい ポケモンなら おおく なります。そのため チームが ストーリーの レベルを おおきく こえにくく なります。オンライン対戦では はたらきません。つぎに ゲームを 起動したときから。
+
+= Harder: stronger weak Pokemon (base stats)
+> むずかしく: よわい ポケモンを つよく(種族値)
+
+= Weak Pokemon get better base stats: 154 of the game's own (the list of the Pokemon Grand Colosseum romhack: Delibird, Pikachu, Corsola, Sableye, Farfetch'd, Ledian and many more) and 24 of the Gen 4-7 Pokemon (Kricketune, Bibarel, Chatot, Watchog, Liepard...). Trainers' and wild Pokemon have them at once; the Pokemon in your party get them outside a battle (a Pokemon in the PC when it joins the party; a Shadow Pokemon once it is purified). Turned off again, your Pokemon keep them until they grow a level. Online battles need the same choice on both sides. Takes effect the next time the game starts.
+> よわい ポケモンの 種族値が あがります: ゲームの ポケモン 154ひき(改造版 ポケモン グランドコロシアムの リスト: デリバード、ピカチュウ、サニーゴ、ヤミラミ、カモネギ、レディアン など)と 第4〜7世代の ポケモン 24ひき(コロトック、ビーダル、ペラップ、ミルホッグ、レパルダス など)。トレーナーの ポケモンと やせいの ポケモンは すぐに、あなたの てもちは たたかいの そとで かわります(パソコンの ポケモンは てもちに くわえたとき、ダークポケモンは リライブしたとき)。オフに もどしても、あなたの ポケモンは レベルが あがるまで そのままです。オンライン対戦では りょうほうが おなじ せっていに する ひつようが あります。つぎに ゲームを 起動したときから。
+
+= Harder: tougher trainer teams
+> むずかしく: つよい トレーナーの チーム
+
+= The story trainers' Pokemon get individual values that rise with their level (all 31 from level 50), effort values in their best stats, a nature that suits them and an item when they hold none (a berry, Leftovers or the item of their type). In the original they have none of these. Their species, levels and moves stay; Shadow Pokemon stay as they are. Takes effect the next time the game starts.
+> ストーリーの トレーナーの ポケモンに、レベルと ともに あがる 個体値(レベル50から すべて 31)、いちばん よい ステータスへの 努力値、あった せいかく、そして どうぐを もっていなければ どうぐ(きのみ、たべのこし、または タイプの どうぐ)が つきます。オリジナルでは どれも ありません。しゅるい、レベル、わざは そのまま。ダークポケモンも そのままです。つぎに ゲームを 起動したときから。
+
 = The language of the game's texts, menus and pictures. English (US) is the USA game as it is. The others come from the European (PAL) copy of the game, added on the launcher's Extra assets page ("Languages (from the European disc)"), and Japanese from the Japanese copy ("Japanese (from the Japanese disc)"); a language the pack doesn't have falls back to English. Applies the next time the game starts. It changes only text and pictures, not how the game plays.
 > ゲームの文章、メニュー、絵の言語です。英語(US)は、USA版ゲームそのままです。ほかはヨーロッパ版(PAL)のゲームのコピーから来ており、ランチャーの追加アセットページ(「言語(ヨーロッパ版ディスクから)」)で追加します。日本語は日本版のコピー(「日本語(日本版ディスクから)」)から来ます。パックにない言語は英語になります。次にゲームを始めたときに有効になります。変わるのは文章と絵だけで、ゲームの遊びかたは変わりません。
 

@@ -13,6 +13,58 @@ namespace es = engine::settings;
 
 static void RegisterCheats(es::Registry& registry);
 
+// The Harder settings (games/xd/src/hard_mode.cpp). Plain settings rather than New Game rules, so they can be turned on
+// for a save that already exists; read when the game starts.
+static void RegisterHarder(es::Registry& registry) {
+  using D = es::Definition;
+  using C = es::Category;
+  registry.Add(D::Bool("gameplay.hard_trainer_ai", C::Gameplay, "Harder: smarter trainers",
+                       "The story trainers battle with the trainer AI that Pokemon XG gives them (the Orre Colosseum's): they work out "
+                       "the damage of their moves, look at types and abilities, choose their target and switch out of a bad match-up. "
+                       "In the original most of them choose without working out damage and none of them ever switches. Works with a "
+                       "save you already have. Takes effect the next time the game starts. Never on Pokemon XG or in Original.",
+                       false, false)
+                   .OriginalNote("the trainers battle as the GameCube game has them.")
+                   .ForGames({kGameId})
+                   .Implemented());
+  registry.Add(D::Bool("gameplay.hard_foe_reverse_mode", C::Gameplay, "Harder: foes' Shadow Pokemon go into Reverse Mode",
+                       "As in Pokemon XG: the other trainers' Shadow Pokemon can go into Reverse Mode too, not only yours. A Pokemon in "
+                       "Reverse Mode hits 30% harder and loses 1/8 of its HP at the end of each turn (1/16 in the original). This counts "
+                       "for your own Shadow Pokemon as well. Not in online battles. Takes effect the next time the game starts.",
+                       false, false)
+                   .OriginalNote("only your own Shadow Pokemon go into Reverse Mode.")
+                   .ForGames({kGameId})
+                   .Implemented());
+  registry.Add(D::Bool("gameplay.hard_scaled_exp", C::Gameplay, "Harder: experience scaled by level",
+                       "Pokemon XG's experience: beating a Pokemon of a lower level than yours gives much less experience, a higher one "
+                       "more, so your team can't easily grow far past the story's levels. Not in online battles. Takes effect the next "
+                       "time the game starts.",
+                       false, false)
+                   .OriginalNote("the same experience whatever the levels.")
+                   .ForGames({kGameId})
+                   .Implemented());
+  registry.Add(D::Bool("gameplay.hard_base_stats", C::Gameplay, "Harder: stronger weak Pokemon (base stats)",
+                       "Weak Pokemon get better base stats: 154 of the game's own (the list of the Pokemon Grand Colosseum romhack: "
+                       "Delibird, Pikachu, Corsola, Sableye, Farfetch'd, Ledian and many more) and 24 of the Gen 4-7 Pokemon "
+                       "(Kricketune, Bibarel, Chatot, Watchog, Liepard...). Trainers' and wild Pokemon have them at once; the Pokemon in "
+                       "your party get them outside a battle (a Pokemon in the PC when it joins the party; a Shadow Pokemon once it is "
+                       "purified). Turned off again, your Pokemon keep them until they grow a level. Online battles need the same "
+                       "choice on both sides. Takes effect the next time the game starts.",
+                       false, false)
+                   .OriginalNote("the GameCube game's base stats.")
+                   .ForGames({kGameId})
+                   .Implemented());
+  registry.Add(D::Bool("gameplay.hard_trainer_teams", C::Gameplay, "Harder: tougher trainer teams",
+                       "The story trainers' Pokemon get individual values that rise with their level (all 31 from level 50), effort "
+                       "values in their best stats, a nature that suits them and an item when they hold none (a berry, Leftovers or "
+                       "the item of their type). In the original they have none of these. Their species, levels and moves stay; "
+                       "Shadow Pokemon stay as they are. Takes effect the next time the game starts.",
+                       false, false)
+                   .OriginalNote("the trainers' Pokemon as the GameCube game has them.")
+                   .ForGames({kGameId})
+                   .Implemented());
+}
+
 void Register(es::Registry& registry) {
   es::RegisterStandardSettings(registry);
   engine::controls::RegisterSettings(registry);
@@ -24,6 +76,7 @@ void Register(es::Registry& registry) {
                       "Chamber). 1 is the original.",
                       1, 10, 1, 1)
                    .ForGames({kGameId}));
+  RegisterHarder(registry);
   registry.Add(D::Enum("system.language", C::System, "Language",
                        "The language of the game's texts, menus and pictures. English (US) is the USA game as it is. The "
                        "others come from the European (PAL) copy of the game, added on the launcher's Extra assets page "

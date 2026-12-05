@@ -1,4 +1,5 @@
 #include "online_battle.h"
+#include "xd_hard_mode.h"
 #include "xd_mod_assets.h"
 #include "xd_ruleset_texts.h"
 #include "xd_rulesets.h"
@@ -2424,7 +2425,9 @@ void PortXD_MenuSetAction(void* floor, void* fop, void* work) {
 
 extern "C" {
 int PortXD_HyperModeAppliesTo(void* fop) {
-  if (!xd::online::Active() || fightIsFight() == 0 || !S.connected) return -1;
+  // Outside online battles: the game's own rule (only your Shadow Pokemon), or every Shadow Pokemon with the Harder
+  // setting "foes' Shadow Pokemon go into Reverse Mode" (as in Pokemon XG).
+  if (!xd::online::Active() || fightIsFight() == 0 || !S.connected) return xd::hard::ReverseModeFor(fop);
   static int logged = 0;
   const int answer = S.rules.shadowObey == "purified" ? 0 : 1;
   if (logged < 8) {

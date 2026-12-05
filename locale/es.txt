@@ -9951,6 +9951,36 @@
 = How many times faster a Shadow Pokemon's heart opens (walking, battling, the Purify Chamber). 1 is the original.
 > Cuántas veces más rápido se abre el corazón de un Pokémon Oscuro (al caminar, al combatir, en la Sala de Purificación). 1 es el original.
 
+= Harder: smarter trainers
+> Más difícil: entrenadores más listos
+
+= The story trainers battle with the trainer AI that Pokemon XG gives them (the Orre Colosseum's): they work out the damage of their moves, look at types and abilities, choose their target and switch out of a bad match-up. In the original most of them choose without working out damage and none of them ever switches. Works with a save you already have. Takes effect the next time the game starts. Never on Pokemon XG or in Original.
+> Los entrenadores de la historia combaten con la IA que les da Pokémon XG (la del Coliseo de Orre): calculan el daño de sus movimientos, tienen en cuenta tipos y habilidades, eligen su objetivo y cambian de Pokémon ante un mal enfrentamiento. En el original la mayoría elige sin calcular el daño y ninguno cambia nunca de Pokémon. Funciona también con una partida que ya tengas. Se aplica la próxima vez que se inicie el juego. Nunca en Pokémon XG ni en Original.
+
+= Harder: foes' Shadow Pokemon go into Reverse Mode
+> Más difícil: los Pokémon Oscuros rivales entran en Modo Inverso
+
+= As in Pokemon XG: the other trainers' Shadow Pokemon can go into Reverse Mode too, not only yours. A Pokemon in Reverse Mode hits 30% harder and loses 1/8 of its HP at the end of each turn (1/16 in the original). This counts for your own Shadow Pokemon as well. Not in online battles. Takes effect the next time the game starts.
+> Como en Pokémon XG: los Pokémon Oscuros de los demás entrenadores también pueden entrar en Modo Inverso, no solo los tuyos. Un Pokémon en Modo Inverso golpea un 30 % más fuerte y pierde 1/8 de sus PS al final de cada turno (1/16 en el original). Esto también vale para tus propios Pokémon Oscuros. No en combates en línea. Se aplica la próxima vez que se inicie el juego.
+
+= Harder: experience scaled by level
+> Más difícil: experiencia según el nivel
+
+= Pokemon XG's experience: beating a Pokemon of a lower level than yours gives much less experience, a higher one more, so your team can't easily grow far past the story's levels. Not in online battles. Takes effect the next time the game starts.
+> La experiencia de Pokémon XG: vencer a un Pokémon de nivel inferior al tuyo da mucha menos experiencia, y uno de nivel superior, más, así que tu equipo no supera fácilmente los niveles de la historia. No en combates en línea. Se aplica la próxima vez que se inicie el juego.
+
+= Harder: stronger weak Pokemon (base stats)
+> Más difícil: Pokémon débiles más fuertes (estadísticas base)
+
+= Weak Pokemon get better base stats: 154 of the game's own (the list of the Pokemon Grand Colosseum romhack: Delibird, Pikachu, Corsola, Sableye, Farfetch'd, Ledian and many more) and 24 of the Gen 4-7 Pokemon (Kricketune, Bibarel, Chatot, Watchog, Liepard...). Trainers' and wild Pokemon have them at once; the Pokemon in your party get them outside a battle (a Pokemon in the PC when it joins the party; a Shadow Pokemon once it is purified). Turned off again, your Pokemon keep them until they grow a level. Online battles need the same choice on both sides. Takes effect the next time the game starts.
+> Los Pokémon débiles obtienen mejores estadísticas base: 154 del propio juego (la lista del romhack Pokémon Grand Colosseum: Delibird, Pikachu, Corsola, Sableye, Farfetch'd, Ledian y muchos más) y 24 de los Pokémon de las generaciones 4 a 7 (Kricketune, Bibarel, Chatot, Watchog, Liepard...). Los Pokémon de los entrenadores y los salvajes las tienen enseguida; los de tu equipo las reciben fuera de combate (un Pokémon del PC cuando se une al equipo; un Pokémon Oscuro una vez purificado). Si lo desactivas, tus Pokémon las conservan hasta que suban de nivel. Los combates en línea necesitan la misma elección en ambos lados. Se aplica la próxima vez que se inicie el juego.
+
+= Harder: tougher trainer teams
+> Más difícil: equipos de entrenadores más duros
+
+= The story trainers' Pokemon get individual values that rise with their level (all 31 from level 50), effort values in their best stats, a nature that suits them and an item when they hold none (a berry, Leftovers or the item of their type). In the original they have none of these. Their species, levels and moves stay; Shadow Pokemon stay as they are. Takes effect the next time the game starts.
+> Los Pokémon de los entrenadores de la historia reciben valores individuales que suben con su nivel (todos a 31 desde el nivel 50), puntos de esfuerzo en sus mejores estadísticas, una naturaleza adecuada y un objeto si no llevan ninguno (una baya, Restos o el objeto de su tipo). En el original no tienen nada de esto. Su especie, nivel y movimientos se mantienen; los Pokémon Oscuros siguen como están. Se aplica la próxima vez que se inicie el juego.
+
 = The language of the game's texts, menus and pictures. English (US) is the USA game as it is. The others come from the European (PAL) copy of the game, added on the launcher's Extra assets page ("Languages (from the European disc)"), and Japanese from the Japanese copy ("Japanese (from the Japanese disc)"); a language the pack doesn't have falls back to English. Applies the next time the game starts. It changes only text and pictures, not how the game plays.
 > El idioma de los textos, menús e imágenes del juego. Inglés (EE. UU.) es el juego USA tal cual. Los demás vienen de la copia europea (PAL) del juego, añadida en la página Recursos adicionales del lanzador ("Idiomas (del disco europeo)"), y el japonés de la copia japonesa ("Japonés (del disco japonés)"); un idioma que el paquete no tiene vuelve al inglés. Se aplica la próxima vez que se inicie el juego. Solo cambia textos e imágenes, no cómo se juega.
 

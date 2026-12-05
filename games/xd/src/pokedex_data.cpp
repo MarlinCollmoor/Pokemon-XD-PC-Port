@@ -535,6 +535,7 @@ void Invalidate() {
   sBuilt = false;
   sWhereBuilt = false;
 }
+void InvalidateWhere() { sWhereBuilt = false; }
 
 const ep::Where& WhereOf(uint16_t index) {
   static const ep::Where kNone;

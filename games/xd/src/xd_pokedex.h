@@ -15,6 +15,8 @@ bool Enabled();
 const std::vector<engine::pokedex::Species>& All();
 const engine::pokedex::Species* Find(uint16_t index);
 void Invalidate();
+// Only the Where page's places (the Poke Spot rotation changed a spot table).
+void InvalidateWhere();
 
 engine::pokedex::PlayerState& Player();
 engine::pokedex::Settings DexSettings();

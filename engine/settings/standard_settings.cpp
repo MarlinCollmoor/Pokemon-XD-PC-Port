@@ -416,6 +416,21 @@ std::vector<Definition> StandardSettings() {
               false, true)
           .OriginalNote("every Pokemon appears in its plain form.")
           .Implemented(),
+      D::Enum("gameplay.spot_rotation", C::Gameplay, "Poke Spot rotation",
+              "The Pokemon at the three Poke Spots change as you play. Every species is in one list, shuffled for your save; "
+              "when the Pokemon at a spot leaves (caught, beaten, run away or the snacks eaten), the next one from the list "
+              "takes its place. Species you have caught are skipped, so in time every Pokemon you are missing comes by. The "
+              "spots' levels and odds stay; Munchlax and Bonsly come as always. Works with a save you already have: where the "
+              "list stands is kept next to the save.",
+              {{"off", "Off"}, {"on", "On"}, {"legendaries", "On, legendaries too"}}, "off", "off")
+          .OriginalNote("each Poke Spot always has the same three Pokemon.")
+          .Implemented(),
+      D::Enum("gameplay.spot_speed", C::Gameplay, "Poke Spot speed",
+              "How soon a Pokemon comes to a Poke Spot with snacks in it. 2x, 4x and 8x divide the steps it takes; Instant: "
+              "on your next step. How long the Pokemon stays and eats does not change.",
+              {{"original", "Normal"}, {"2x", "2x"}, {"4x", "4x"}, {"8x", "8x"}, {"instant", "Instant"}}, "original", "original")
+          .OriginalNote("none before 500 steps, then a 1 in 3 chance every 500 steps, at the latest after 3000.")
+          .Implemented(),
       D::Bool("gameplay.pokedex_show_all", C::Gameplay, "Pokédex: show everything",
               "The Pokédex shows every Pokemon, every evolution, every trainer and every shiny colour from the start, "
               "like a reference book, instead of only what you have met.",

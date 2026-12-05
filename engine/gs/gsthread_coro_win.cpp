@@ -181,13 +181,29 @@ __declspec(noinline) void switch_to(void** from, void* to, const Limits& toLimit
   ctx_swap(from, to);
 }
 
-void start_function() {
+// The stacks made here begin with a frame that returns to address 0. When the game crashes on one, Windows looks for an
+// exception handler only up to that frame, never reaching the thread's own handler, which is the one that hands a crash
+// to the program's crash filter (SetUnhandledExceptionFilter: the crash report). Such a crash ended the game without a
+// word: no report, no log line, nothing in Windows' error log. guarded() is that handler for every stack made here.
+LONG hand_to_crash_filter(EXCEPTION_POINTERS* info) { return UnhandledExceptionFilter(info); }
+
+void guarded(void (*body)()) {
+  __try {
+    body();
+  } __except (hand_to_crash_filter(GetExceptionInformation())) {
+    TerminateProcess(GetCurrentProcess(), GetExceptionCode());
+  }
+}
+
+void start_body() {
   CTask& t = sCore.tasks[sCore.starting];
   const uintptr_t* a = t.args;
   const uintptr_t result = t.entry(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11]);
   t.exitFunc(static_cast<uint32_t>(result));
   fatal("a task ran on after its exit function");
 }
+
+void start_function() { guarded(start_body); }
 
 }
 
@@ -249,7 +265,7 @@ __declspec(noinline) void gather(Snapshot& s, const uint8_t* ctx) {
   s.inTask = sCore.current >= 0;
 }
 
-void restorer_main() {
+void restorer_body() {
   const Snapshot& s = *sRestoring;
   for (const Piece& p : s.stacks) std::memcpy(p.address, p.bytes.data(), p.bytes.size());
   std::memcpy(&sCore, s.core.data(), sizeof(Core));
@@ -261,6 +277,8 @@ void restorer_main() {
   ctx_resume(tail.ctx);
   fatal("ctx_resume returned");
 }
+
+void restorer_main() { guarded(restorer_body); }
 }
 
 namespace {
@@ -268,8 +286,10 @@ Limits& host_limits() {
   static Limits l;
   return l;
 }
+void main_body() { sMainFn(sMainArg); }
+
 void main_start() {
-  sMainFn(sMainArg);
+  guarded(main_body);
   set_limits(host_limits());
   void* dummy = nullptr;
   ctx_swap(&dummy, sHostSp);

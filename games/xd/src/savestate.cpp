@@ -103,6 +103,7 @@ std::any PortXD_HeapModelSave();
 void PortXD_HeapModelLoad(const std::any& state);
 
 #include <dolphin/pad.h>
+extern "C" s32 (*PortXD_SaveCountCatchUp)(s32 cardCount, s32 gameCount);
 struct PortInputScriptState {
   bool virtualSet;
   PADStatus status;
@@ -272,6 +273,24 @@ bool sOn = false;
 bool sPlayer = false;
 std::string sLastWhy;
 bool sJustRestored = false;
+
+// A state brings back the save count the game had when the state was made. If the card got a newer save since (the game
+// saved, then went back to an older state), the game refused every save after it with "the save file is corrupted".
+// Once after each load the count catches up with the card's: the game then writes over the older of the card's two
+// save slots, the newer save stays in the other, and the port backs the card file up before the write as always.
+// The game's other check (the card's save must be from this memory card) is not touched.
+bool sCardCatchUp = false;
+
+s32 card_catch_up(s32 cardCount, s32 gameCount) {
+  if (!sCardCatchUp) return gameCount;
+  sCardCatchUp = false;
+  if (cardCount <= gameCount) return gameCount;
+  std::fprintf(stderr,
+               "[savestate] the card's newest save (count %d) is newer than the loaded state's game (count %d): saving goes on from "
+               "count %d\n",
+               static_cast<int>(cardCount), static_cast<int>(gameCount), static_cast<int>(cardCount));
+  return cardCount;
+}
 int sLoadSlot = 0;
 std::atomic<int> sKeyRequest{0};
 std::map<int, Slot*> sSlots;
@@ -799,6 +818,8 @@ bool take(int number, const char* file = nullptr) {
     return true;
   }
   sJustRestored = true;
+  sCardCatchUp = true;
+  PortXD_SaveCountCatchUp = card_catch_up;  // the game's memory just came back, this pointer with it
   std::fprintf(stderr, "[savestate] continuing from slot %d (game frame %u, retrace %u)\n", number, PortVI_GetFlipCount(),
                VIGetRetraceCount());
   return true;

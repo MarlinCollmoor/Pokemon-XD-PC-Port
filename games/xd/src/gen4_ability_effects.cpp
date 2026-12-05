@@ -820,6 +820,8 @@ const xd::savestate::BytesFeature sStateFeature(
     [](portstate::In& in) {
       in.raw(sScripts, sizeof sScripts); sInstalled = in.pod<bool>(); in.raw(sMons, sizeof sMons); sLastTurn = in.pod<int>();
       sInHook = in.pod<bool>(); sTurnHookSeen = in.pod<bool>(); sStatusHookSeen = in.pod<bool>();
+      // As in gen4_moves.cpp: a run that has not installed the scripts yet does not know the block's place.
+      if (sInstalled) PortXD_AddScriptBlock(kBlock, sScripts, sizeof sScripts);
       return in.ok();
     });
 }

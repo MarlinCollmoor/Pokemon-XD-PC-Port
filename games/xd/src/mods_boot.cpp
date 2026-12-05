@@ -262,6 +262,9 @@ bool BlocksReplay(const engine::mods::Manifest& m, const engine::mods::AppliesVe
   return false;
 }
 std::string sActiveBase;
+// The mods and their scripts without the battle effects (the Gen 5-7 pack's, XG's built-in ones): what save states refuse.
+std::string sUserBase;
+std::string sUserMods;
 std::string sExtraText;
 
 bool ApplyProgramChanges(const std::vector<uint8_t>& program) {
@@ -979,10 +982,12 @@ extern "C" bool PortXD_LoadMods(void) {
   xd::scripts::Install(result);
   xd::replay::HookBattles();
   sActiveBase = sActive;
+  sUserBase = sActive;
   if (const std::string scripts = xd::scripts::ActiveText(); !scripts.empty()) {
     sActive += (sActive.empty() ? "" : "; ") + scripts;
     sBattleMods += (sBattleMods.empty() ? "" : "; ") + scripts;
   }
+  sUserMods = sActive;
   if (const std::string battle = xd::modbattle::ActiveText(); !battle.empty()) {
     sActive += (sActive.empty() ? "" : "; ") + battle;
     sActiveBase += (sActiveBase.empty() ? "" : "; ") + battle;
@@ -1017,7 +1022,11 @@ std::vector<xd::hd::Pack> TexturePacksOf(const engine::mods::LoadResult& result,
 
 extern "C" void PortXD_SetActiveMods(const char* scriptsText) {
   sActive = sActiveBase;
-  if (scriptsText != nullptr && scriptsText[0] != '\0') sActive += (sActive.empty() ? "" : "; ") + std::string(scriptsText);
+  sUserMods = sUserBase;
+  if (scriptsText != nullptr && scriptsText[0] != '\0') {
+    sActive += (sActive.empty() ? "" : "; ") + std::string(scriptsText);
+    sUserMods += (sUserMods.empty() ? "" : "; ") + std::string(scriptsText);
+  }
 }
 
 extern "C" bool PortXD_BattleModelsFound(void) {
@@ -1032,5 +1041,6 @@ extern "C" bool PortXD_BattleModelsFound(void) {
 extern "C" const char* PortXD_ExtraAssetsText(void) { return sExtraText.c_str(); }
 
 extern "C" const char* PortXD_ActiveMods(void) { return sActive.c_str(); }
+extern "C" const char* PortXD_UserMods(void) { return sUserMods.c_str(); }
 extern "C" const char* PortXD_BattleMods(void) { return sBattleMods.c_str(); }
 extern "C" const char* PortXD_BattleModsWhy(void) { return sBattleModsWhy.c_str(); }

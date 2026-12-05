@@ -80,6 +80,7 @@ extern "C" uintptr_t __security_cookie;
 extern "C" {
 const char* PortXD_SnapshotId(void);
 const char* PortXD_ActiveMods(void);
+const char* PortXD_UserMods(void);
 const char* PortXD_SettingsSummary(void);
 size_t EngineSettings_ReplayText(char* buffer, size_t size);
 void PortAI_FileGet(uint64_t out[4]);
@@ -438,7 +439,9 @@ std::string build_id_text(uint32_t flip) {
 }
 
 std::string file_refusal() {
-  const char* mods = PortXD_ActiveMods();
+  // The battle effects alone (the Gen 5-7 pack's, Pokemon XG's built-in abilities) are no reason: their battle state is a
+  // feature of its own (mod_battle.cpp). They stay in the file's "mods" line, so a state only loads with the same ones.
+  const char* mods = PortXD_UserMods();
   if (mods != nullptr && mods[0] != '\0') {
     return std::string("mods are loaded (") + mods + "): their battle and script state is not saved yet";
   }

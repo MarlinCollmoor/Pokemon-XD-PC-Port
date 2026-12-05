@@ -9,6 +9,7 @@
 #include "xd_playthrough.h"
 #include "xd_xg.h"
 #include "xd_scripts.h"
+#include "savestate_features.h"
 
 #include <mod_layout.h>
 #include <mods.h>
@@ -954,6 +955,24 @@ void AppendAbilityNames(std::vector<std::pair<std::string, int64_t>>& out) {
   for (const auto& a : sDefs.abilities) out.emplace_back(a.name, a.id);
 }
 
+namespace {
+// The game memory side of the install: the effect place of the mod moves and the moves' rows pointing at it. A save state
+// puts this memory back as it was when the state was saved, so SyncInstallAfterLoad may call it again (it writes the same).
+void PatchGame(bool quiet) {
+  PutBe32(static_cast<uint8_t*>(PortXD_GameAddress(kWazaEffectTbl + 4 * kSlot)), kScriptBase + kOffDispatch);
+  for (const auto& m : sDefs.moves) {
+    bool acts = !m.effects.empty() || m.chargeDonor != 0 || m.crit || m.ignoreBoosts || m.useTargetAttack || m.defendWithDef || m.firstTurnOnly || m.needsPhysicalHit || m.heatsUp;
+    if (!acts) continue;
+    auto* row = static_cast<uint8_t*>(wazaDataBiosGetPtr(static_cast<uint16_t>(m.id)));
+    if (row == nullptr) continue;
+    row[0x1C] = kSlot & 0xFF;
+    row[0x1D] = kSlot >> 8;
+    const bool ok = wazaDB_GetSeqId(static_cast<uint16_t>(m.id)) == kSlot;
+    if (!quiet || !ok) Log(ok ? "move uses the mod effect: " : "COULD NOT set the effect place of ", m.name + " (#" + std::to_string(m.id) + ")");
+  }
+}
+}
+
 void EnsureInstalled() {
   if (!sLoaded || sInstalled) return;
   sInstalled = true;
@@ -1056,17 +1075,7 @@ void EnsureInstalled() {
     PortXD_AddScriptBlock(kScriptBase2, sScripts2, sizeof sScripts2);
   }
   PortXD_AddScriptBlock(kScriptBase, sScripts, sizeof sScripts);
-  PutBe32(static_cast<uint8_t*>(PortXD_GameAddress(kWazaEffectTbl + 4 * kSlot)), kScriptBase + kOffDispatch);
-  for (const auto& m : sDefs.moves) {
-    bool acts = !m.effects.empty() || m.chargeDonor != 0 || m.crit || m.ignoreBoosts || m.useTargetAttack || m.defendWithDef || m.firstTurnOnly || m.needsPhysicalHit || m.heatsUp;
-    if (!acts) continue;
-    auto* row = static_cast<uint8_t*>(wazaDataBiosGetPtr(static_cast<uint16_t>(m.id)));
-    if (row == nullptr) continue;
-    row[0x1C] = kSlot & 0xFF;
-    row[0x1D] = kSlot >> 8;
-    const bool ok = wazaDB_GetSeqId(static_cast<uint16_t>(m.id)) == kSlot;
-    Log(ok ? "move uses the mod effect: " : "COULD NOT set the effect place of ", m.name + " (#" + std::to_string(m.id) + ")");
-  }
+  PatchGame(false);
 }
 
 bool PortCommand(uint8_t id) {
@@ -2181,6 +2190,132 @@ bool SetRules(const std::string& name) {
   return false;
 }
 
+// Save states. The battle code's own memory is not in the game's memory a save state copies, so its battle state is written
+// here. What the install builds (the script blocks, the message numbers, the definitions) is made from the same pack the
+// same way every time and is not written; pointers into the definitions are written as their place in the lists.
+namespace {
+constexpr uint32_t kStateFormat = 1;
+constexpr uint64_t kMaxReal = 64;
+
+int32_t AbilityIndexOf(const xb::AbilityDef* a) {
+  for (size_t i = 0; a != nullptr && i < sDefs.abilities.size(); i++) if (&sDefs.abilities[i] == a) return static_cast<int32_t>(i);
+  return -1;
+}
+int32_t AbsorbIndexOf(const xb::AbilityDef* a, const xb::Absorb* e) {
+  if (e == nullptr) return -1;
+  if (e == &sImmune) return -2;
+  for (size_t i = 0; a != nullptr && i < a->absorb.size(); i++) if (&a->absorb[i] == e) return static_cast<int32_t>(i);
+  return -1;
+}
+int32_t RuleIndexOf(const xb::RuleSet* r) {
+  for (size_t i = 0; r != nullptr && i < sDefs.ruleSets.size(); i++) if (&sDefs.ruleSets[i] == r) return static_cast<int32_t>(i);
+  return -1;
+}
+
+// After a save state put the game's memory back, that memory may be from before or after this run installed the battle
+// code (the install happens at the first battle that needs it). The effect place in the game's table says which.
+void SyncInstallAfterLoad() {
+  if (!sLoaded) return;
+  const auto* place = static_cast<const uint8_t*>(PortXD_GameAddress(kWazaEffectTbl + 4 * kSlot));
+  const bool patched = place != nullptr && GetBe32(place) == kScriptBase + kOffDispatch;
+  if (!sInstalled) {
+    if (!patched) return;
+    Log("save state: the state was saved with the battle code installed: it is installed here too", "");
+    EnsureInstalled();
+    return;
+  }
+  if (!patched) {
+    PatchGame(true);
+    Log("save state: the state was saved before the battle code was installed: its moves point at it again", "");
+  }
+}
+
+void StateWrite(portstate::Out& o) {
+  o.pod(kStateFormat); o.pod(sLoaded); o.pod(sDigest);
+  o.raw(sMons, sizeof sMons);
+  o.pod(sWindOn); o.pod(sTerrain); o.pod(sTerrainEnd);
+  o.raw(sVeilEnd, sizeof sVeilEnd); o.raw(sWeb, sizeof sWeb);
+  o.vec(sFieldEnd);
+  o.pod(sLastTurn); o.pod(sDealt); o.pod(sDealtTo); o.pod(sDropReact);
+  o.pod(AbilityIndexOf(sAbsorbing)); o.pod(AbsorbIndexOf(sAbsorbing, sAbsorbEntry));
+  o.pod(sBounceFop); o.pod(sPendingSwitch); o.pod(sDanceMove); o.pod(sSwitchKeepAtk); o.pod(sCorrode);
+  o.pod(RuleIndexOf(sRules)); o.pod(sRuleWeatherDone);
+  o.pod(sFoulAtk); o.pod(sFoulDef); o.pod(sPsyDef);
+  o.pod(sAiMove);
+  o.u64(sReal.size());
+  for (const auto& p : sReal) { o.pod(p.first); o.pod(p.second.level); o.pod(p.second.exp); o.pod(p.second.hp); o.pod(p.second.maxHp); }
+}
+
+bool StateRead(portstate::In& in) {
+  const uint32_t format = in.pod<uint32_t>();
+  const bool loaded = in.pod<bool>();
+  const uint64_t digest = in.pod<uint64_t>();
+  Mon mons[16];
+  in.raw(mons, sizeof mons);
+  const bool windOn = in.pod<bool>();
+  const int terrain = in.pod<int>(), terrainEnd = in.pod<int>();
+  int veilEnd[2] = {-1, -1};
+  bool web[2] = {false, false};
+  in.raw(veilEnd, sizeof veilEnd); in.raw(web, sizeof web);
+  std::vector<int> fieldEnd = in.vec<int>();
+  const int lastTurn = in.pod<int>();
+  const int32_t dealt = in.pod<int32_t>();
+  void* const dealtTo = in.pod<void*>();
+  void* const dropReact = in.pod<void*>();
+  const int32_t absorbing = in.pod<int32_t>(), absorbEntry = in.pod<int32_t>();
+  void* const bounceFop = in.pod<void*>();
+  void* const pendingSwitch = in.pod<void*>();
+  const uint16_t danceMove = in.pod<uint16_t>();
+  void* const switchKeepAtk = in.pod<void*>();
+  void* const corrode = in.pod<void*>();
+  const int32_t rules = in.pod<int32_t>();
+  const bool ruleWeatherDone = in.pod<bool>();
+  void* const foulAtk = in.pod<void*>();
+  void* const foulDef = in.pod<void*>();
+  void* const psyDef = in.pod<void*>();
+  const uint16_t aiMove = in.pod<uint16_t>();
+  const uint64_t realCount = in.u64();
+  std::map<void*, RealMon> real;
+  for (uint64_t i = 0; i < realCount && realCount <= kMaxReal && in.ok(); i++) {
+    void* const key = in.pod<void*>();
+    RealMon r{};
+    r.level = in.pod<uint8_t>(); r.exp = in.pod<uint32_t>(); r.hp = in.pod<uint16_t>(); r.maxHp = in.pod<uint16_t>();
+    real[key] = r;
+  }
+  const xb::AbilityDef* absorbingDef =
+      absorbing >= 0 && static_cast<size_t>(absorbing) < sDefs.abilities.size() ? &sDefs.abilities[static_cast<size_t>(absorbing)] : nullptr;
+  const xb::Absorb* absorbEntryDef = nullptr;
+  if (absorbEntry == -2) absorbEntryDef = &sImmune;
+  else if (absorbingDef != nullptr && absorbEntry >= 0 && static_cast<size_t>(absorbEntry) < absorbingDef->absorb.size())
+    absorbEntryDef = &absorbingDef->absorb[static_cast<size_t>(absorbEntry)];
+  const bool fits = in.ok() && format == kStateFormat && loaded == sLoaded && (!sLoaded || digest == sDigest) && realCount <= kMaxReal &&
+                    fieldEnd.size() == sFieldEnd.size() && rules >= -1 && rules < static_cast<int32_t>(sDefs.ruleSets.size()) &&
+                    (absorbing < 0 || absorbingDef != nullptr) && (absorbEntry == -1 || absorbEntryDef != nullptr);
+  if (!fits) {
+    Log("save state: the battle effects' part of the state does not fit this run: their battle state starts afresh", "");
+    ResetBattle();
+    sLastTurn = -1; sDropReact = nullptr; sAbsorbing = nullptr; sAbsorbEntry = nullptr; sDanceMove = 0; sCorrode = nullptr; sRules = nullptr;
+    sFoulAtk = sFoulDef = sPsyDef = nullptr; sAiMove = 0; sReal.clear();
+    return false;
+  }
+  std::copy(std::begin(mons), std::end(mons), std::begin(sMons));
+  sWindOn = windOn; sTerrain = terrain; sTerrainEnd = terrainEnd;
+  sVeilEnd[0] = veilEnd[0]; sVeilEnd[1] = veilEnd[1]; sWeb[0] = web[0]; sWeb[1] = web[1];
+  sFieldEnd = std::move(fieldEnd);
+  sLastTurn = lastTurn; sDealt = dealt; sDealtTo = dealtTo; sDropReact = dropReact;
+  sAbsorbing = absorbingDef; sAbsorbEntry = absorbEntryDef;
+  if (sAbsorbEntry == &sImmune) sImmune.messageId = sMsgImmune;
+  sBounceFop = bounceFop; sPendingSwitch = pendingSwitch; sDanceMove = danceMove; sSwitchKeepAtk = switchKeepAtk; sCorrode = corrode;
+  sRules = rules >= 0 ? &sDefs.ruleSets[static_cast<size_t>(rules)] : nullptr;
+  sRuleWeatherDone = ruleWeatherDone;
+  sFoulAtk = foulAtk; sFoulDef = foulDef; sPsyDef = psyDef;
+  sAiMove = aiMove;
+  sReal = std::move(real);
+  SyncInstallAfterLoad();
+  return true;
+}
+}
+
 }
 
 extern "C" {
@@ -2373,4 +2508,27 @@ int32_t PortXD_AiTypeAry(uint16_t wazaType, uint16_t* ary, uint16_t count) {
   if (super == resisted) return 0x3F;
   return super > resisted ? 0x41 : 0x42;
 }
+}
+
+namespace {
+// The battle effects' state in a save state (the Gen 5-7 pack's battle code, Pokemon XG's built-in abilities and mods' battle
+// files): see xd::modbattle::StateWrite. The two chosen moves read for the priority of the turn are written first.
+const xd::savestate::BytesFeature sModBattleState(
+    "mod_battle",
+    [](portstate::Out& o) {
+      o.raw(sCmpFop, sizeof sCmpFop); o.pod(sCmpN); o.pod(sPriN);
+      xd::modbattle::StateWrite(o);
+    },
+    [](portstate::In& in) {
+      void* cmp[2] = {nullptr, nullptr};
+      in.raw(cmp, sizeof cmp);
+      const int cmpN = in.pod<int>(), priN = in.pod<int>();
+      const bool ok = xd::modbattle::StateRead(in);
+      const bool fits = ok && cmpN >= 0 && cmpN <= 2 && priN >= 0 && priN <= 1;
+      sCmpFop[0] = fits ? cmp[0] : nullptr;
+      sCmpFop[1] = fits ? cmp[1] : nullptr;
+      sCmpN = fits ? cmpN : 0;
+      sPriN = fits ? priN : 0;
+      return fits;
+    });
 }

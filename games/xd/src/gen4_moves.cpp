@@ -1578,6 +1578,9 @@ const xd::savestate::BytesFeature sStateFeature(
     [](portstate::In& in) {
       in.raw(sScripts, sizeof sScripts); sInstalled = in.pod<bool>(); in.raw(sSides, sizeof sSides); sLastMove = in.pod<uint16_t>(); in.raw(sMons, sizeof sMons);
       sGravityTurn = in.pod<int>(); sTrickSetTurn = in.pod<int>(); sLastTurn = in.pod<int>(); sRoostMon = in.pod<void*>(); sRoostTurn = in.pod<int>(); sRockVictim = in.pod<void*>();
+      // The block's place is known to this run only once it installed the scripts itself: a state loaded right after the
+      // game started (no battle yet) would leave the game's table pointing at an address this run cannot find.
+      if (sInstalled) PortXD_AddScriptBlock(kScriptBase, sScripts, sizeof sScripts);
       return in.ok();
     });
 }

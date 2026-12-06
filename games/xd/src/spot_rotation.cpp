@@ -9,11 +9,18 @@
 //     levels and odds stay. A table is never changed while a Pokemon it does not list sits at the spot (the battle reads
 //     that Pokemon's level from the table by its species). The windows and the deck position are kept in the save
 //     extension (section "spot_rotation"), so it works with a save made before.
+//     Levels: a dealt species is never below the earliest level it can have. For an evolution by level that is the
+//     level it evolves at (Reuniclus: Solosis 32 -> Duosion 41 -> Reuniclus, so 41); any other evolution (stone, trade,
+//     friendship) at least needs the level of the form before it. A slot whose range starts lower is moved up to start
+//     there (its upper end keeps half the spot's spread above that); the disc's range stays for everything else.
+//     Evolution lines: once you have caught any member of a line (Pichu, Pikachu or Raichu; Eevee or any of its
+//     evolutions), no member of that line is dealt any more, and one already on a spot's list is dropped from it.
 //   - speed (gameplay.spot_speed): the steps before a Pokemon comes (esabaappdata) are divided for the length of the
 //     game's check only, then put back, so nothing else ever sees the changed numbers.
 //   - the log: every deal, every Pokemon that comes and leaves, and the state read from the save, as "[spots] ...".
 #include "xd_spot_rotation.h"
 
+#include "xd_gen4.h"
 #include "xd_pokedex.h"
 #include "xd_save_ext.h"
 
@@ -141,7 +148,8 @@ std::string Describe(int place) {
   std::string out;
   for (uint32_t k = 0; k < RowsOf(t); k++) {
     if (k > 0) out += ", ";
-    out += Name(t->entries[k].id) + " " + std::to_string(t->entries[k].prob) + "%";
+    const EsaEntry& e = t->entries[k];
+    out += Name(e.id) + " " + std::to_string(e.prob) + "% Lv. " + std::to_string(e.minLevel) + "-" + std::to_string(e.maxLevel);
   }
   return out.empty() ? "(empty)" : out;
 }
@@ -151,6 +159,7 @@ struct Original {
   const EsaEntry* entries = nullptr;
   uint32_t rows = 0;
   std::vector<uint16_t> ids;
+  std::vector<uint8_t> minLv, maxLv;
 };
 Original sOriginal[kSpots];
 bool sTouched[kSpots] = {false, false, false};
@@ -163,8 +172,12 @@ void CaptureOriginals() {
     if (t == nullptr || (t->entries == o.entries && rows == o.rows)) continue;
     o.entries = t->entries;
     o.rows = rows;
-    o.ids.clear();
-    for (uint32_t k = 0; k < rows; k++) o.ids.push_back(t->entries[k].id);
+    o.ids.clear(), o.minLv.clear(), o.maxLv.clear();
+    for (uint32_t k = 0; k < rows; k++) {
+      o.ids.push_back(t->entries[k].id);
+      o.minLv.push_back(t->entries[k].minLevel);
+      o.maxLv.push_back(t->entries[k].maxLevel);
+    }
     sTouched[place] = false;
     std::fprintf(stderr, "[spots] %s: its own Pokemon: %s\n", kSpotName[place], Describe(place).c_str());
   }
@@ -192,6 +205,8 @@ bool LegendaryNational(uint32_t n) {
          (n >= 377 && n <= 386) || (n >= 480 && n <= 494) || (n >= 638 && n <= 649) || (n >= 716 && n <= 721) || n == 772 ||
          n == 773 || (n >= 785 && n <= 807);
 }
+
+void BuildNeed(uint32_t n);
 
 bool EnsureDeck(bool legend) {
   if (pokemon_data == nullptr || pokemon_data_number == nullptr) return false;
@@ -226,11 +241,77 @@ bool EnsureDeck(bool legend) {
     s = Mix(s);
     std::swap(order[i], order[static_cast<size_t>(s % (i + 1))]);
   }
+  BuildNeed(n);
   sDeck.order = std::move(order);
   sDeck.trainer = trainer, sDeck.speciesRows = n, sDeck.legend = legend, sDeck.built = true;
   std::fprintf(stderr, "[spots] deck for this save: %zu species (%zu legendary), shuffled from the trainer number %08X\n",
                sDeck.order.size(), legends, trainer);
   return true;
+}
+
+// The earliest level each species can have (1 for one that evolves from nothing). Level evolutions (the game's kinds 4,
+// 11-14, 20, 21 and the packs' 23 carry the level) need that level; any other kind needs the level of the form before it.
+std::vector<uint8_t> sNeed;
+// The evolution line of each species: the lowest species number in it (every branch of a line counts as one line).
+std::vector<uint16_t> sLine;
+
+bool LevelKind(uint8_t kind) { return kind == 4 || (kind >= 11 && kind <= 14) || kind == 20 || kind == 21 || kind == 23; }
+
+void BuildNeed(uint32_t n) {
+  struct Link {
+    uint16_t from, to;
+    uint8_t kind;
+    uint16_t param;
+  };
+  std::vector<Link> links;
+  for (uint32_t id = 1; id < n; id++) {
+    for (const Sinka& e : pokemon_data[id].sinka) {
+      if (e.kind != 0 && e.pokemonDataId != 0 && e.pokemonDataId < n) links.push_back({static_cast<uint16_t>(id), e.pokemonDataId, e.kind, e.buff});
+    }
+  }
+  for (const xd::gen4::ExtraEvolution& e : xd::gen4::ExtraEvolutions()) {
+    if (e.species < n && e.target != 0 && e.target < n) links.push_back({e.species, e.target, e.kind, e.param});
+  }
+  sLine.resize(n);
+  for (uint32_t id = 0; id < n; id++) sLine[id] = static_cast<uint16_t>(id);
+  auto root = [&](uint16_t x) {
+    while (sLine[x] != x) x = sLine[x] = sLine[sLine[x]];
+    return x;
+  };
+  for (const Link& l : links) {
+    const uint16_t a = root(l.from), b = root(l.to);
+    if (a != b) sLine[std::max(a, b)] = std::min(a, b);
+  }
+  for (uint32_t id = 0; id < n; id++) sLine[id] = root(static_cast<uint16_t>(id));
+  sNeed.assign(n, 1);
+  for (int pass = 0; pass < 8; pass++) {
+    bool changed = false;
+    for (const Link& l : links) {
+      uint32_t need = sNeed[l.from];
+      if (LevelKind(l.kind) && l.param >= 1 && l.param <= 100) need = std::max<uint32_t>(need, l.param);
+      if (need > sNeed[l.to]) sNeed[l.to] = static_cast<uint8_t>(need), changed = true;
+    }
+    if (!changed) break;
+  }
+  size_t raised = 0;
+  for (uint8_t v : sNeed) raised += v > 1 ? 1 : 0;
+  std::fprintf(stderr, "[spots] levels: %zu species can only come from a later level (from %zu evolutions)\n", raised, links.size());
+}
+
+uint8_t NeedOf(uint16_t id) { return id < sNeed.size() ? sNeed[id] : 1; }
+uint16_t LineOf(uint16_t id) { return id < sLine.size() ? sLine[id] : id; }
+
+// The level range slot k of a spot gets for species id: the spot's own, moved up to the species' earliest level.
+void LevelsFor(int place, uint32_t k, uint16_t id, uint8_t& lo, uint8_t& hi) {
+  const Original& o = sOriginal[place];
+  const uint32_t a = k < o.minLv.size() ? o.minLv[k] : 10, b = k < o.maxLv.size() ? std::max<uint32_t>(o.maxLv[k], a) : a;
+  const uint32_t need = NeedOf(id);
+  if (need <= a) {
+    lo = static_cast<uint8_t>(a), hi = static_cast<uint8_t>(b);
+    return;
+  }
+  lo = static_cast<uint8_t>(std::min<uint32_t>(need, 100));
+  hi = static_cast<uint8_t>(std::min<uint32_t>(100, std::max<uint32_t>(b, lo + (b - a) / 2)));
 }
 
 std::set<uint16_t> Caught() {
@@ -256,17 +337,25 @@ bool InAnyWindow(uint16_t id) {
   return false;
 }
 
-// Drops the caught species from the spot's list and fills it up to the table's rows from the deck.
+// Drops the species of the lines you have caught from the spot's list and fills it up to the table's rows from the deck.
 void Refill(int place, uint32_t rows, const std::set<uint16_t>& caught) {
+  std::set<uint16_t> lines;
+  for (uint16_t c : caught) lines.insert(LineOf(c));
+  const auto owned = [&](uint16_t id) { return caught.count(id) != 0 || lines.count(LineOf(id)) != 0; };
   auto& w = sState.window[place];
-  w.erase(std::remove_if(w.begin(), w.end(), [&](uint16_t id) { return caught.count(id) != 0; }), w.end());
+  std::string dropped;
+  for (uint16_t id : w) {
+    if (owned(id) && caught.count(id) == 0) dropped += (dropped.empty() ? "" : ", ") + Name(id);
+  }
+  if (!dropped.empty()) std::fprintf(stderr, "[spots] %s: dropped, a Pokemon of their line is caught: %s\n", kSpotName[place], dropped.c_str());
+  w.erase(std::remove_if(w.begin(), w.end(), owned), w.end());
   if (w.size() > rows) w.resize(rows);
   const size_t n = sDeck.order.size();
   for (int pass = 0; pass < 2 && w.size() < rows && n > 0; pass++) {
     for (size_t step = 0; step < n && w.size() < rows; step++) {
       const uint16_t id = sDeck.order[sState.deckPos % n];
       sState.deckPos = static_cast<uint32_t>((sState.deckPos + 1) % n);
-      if (pass == 0 && caught.count(id) != 0) continue;
+      if (pass == 0 && owned(id)) continue;
       if (InAnyWindow(id)) continue;
       w.push_back(id);
       sState.dealt++;
@@ -284,10 +373,14 @@ bool Write(int place) {
   if (rows == 0 || w.size() != rows) return false;
   const uint16_t present = Present(place);
   if (present != 0 && std::find(w.begin(), w.end(), present) == w.end()) return false;
+  std::vector<uint8_t> lo(rows), hi(rows);
   bool same = true;
-  for (uint32_t k = 0; k < rows; k++) same = same && t->entries[k].id == w[k];
+  for (uint32_t k = 0; k < rows; k++) {
+    LevelsFor(place, k, w[k], lo[k], hi[k]);
+    same = same && t->entries[k].id == w[k] && t->entries[k].minLevel == lo[k] && t->entries[k].maxLevel == hi[k];
+  }
   if (same) return false;
-  for (uint32_t k = 0; k < rows; k++) t->entries[k].id = w[k];
+  for (uint32_t k = 0; k < rows; k++) t->entries[k].id = w[k], t->entries[k].minLevel = lo[k], t->entries[k].maxLevel = hi[k];
   sTouched[place] = true;
   xd::pokedex::InvalidateWhere();
   return true;
@@ -307,7 +400,10 @@ void RestoreOriginals() {
     if (rows != o.ids.size()) continue;
     const uint16_t present = Present(place);
     if (present != 0 && std::find(o.ids.begin(), o.ids.end(), present) == o.ids.end()) continue;
-    for (uint32_t k = 0; k < rows; k++) t->entries[k].id = o.ids[k];
+    for (uint32_t k = 0; k < rows; k++) {
+      t->entries[k].id = o.ids[k];
+      if (k < o.minLv.size()) t->entries[k].minLevel = o.minLv[k], t->entries[k].maxLevel = o.maxLv[k];
+    }
     sTouched[place] = false;
     xd::pokedex::InvalidateWhere();
     std::fprintf(stderr, "[spots] rotation off: %s has its own Pokemon again: %s\n", kSpotName[place], Describe(place).c_str());

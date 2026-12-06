@@ -24,6 +24,8 @@ void* fightWazaCriticalDataBiosGetPtr(uint16_t index);
 uint32_t PortXD_SplitCheckDarkWaza(uint16_t waza);
 int32_t PortXD_SplitTypeKind(uint16_t type);
 uint16_t fightOutPokemonMaxHpWaruValue(void* fop, uint16_t divisor);
+uint16_t fightFloor_GetTurnCount(void* floor);
+extern void (*PortXD_SafariCatchRate)(void* target, uint16_t ball, uint8_t* catchRate, uint8_t* rate);
 }
 
 namespace {
@@ -307,6 +309,32 @@ int32_t BurnDamage(void* fop, uint16_t divisor) {
   return d < 1 ? 1 : d;
 }
 
+}
+
+namespace {
+constexpr uint16_t kTimerBall = 10;
+void (*sPrevBallRate)(void*, uint16_t, uint8_t*, uint8_t*) = nullptr;
+
+// WS_BALL_THROW's ball multiplier is in tenths (10 = x1). From Black / White on the Timer Ball is
+// 1 + turns passed * 1229/4096 (about +0.3 a turn) up to x4: x1 on turn 1, x4 from turn 11.
+// XD's turn counter is already 1 on the first turn (XD's own formula gives x1.1 there).
+void BallRate(void* target, uint16_t ball, uint8_t* catchRate, uint8_t* rate) {
+  if (sPrevBallRate != nullptr) sPrevBallRate(target, ball, catchRate, rate);
+  if (ball != kTimerBall || rate == nullptr || xd::rulegen::Gen() < 5) return;
+  const uint32_t turn = fightFloor_GetTurnCount(nullptr);
+  const uint32_t passed = turn > 0 ? turn - 1 : 0;
+  const uint32_t tenths = 10 + passed * 12290 / 4096;
+  const uint8_t was = *rate;
+  *rate = static_cast<uint8_t>(tenths > 40 ? 40 : tenths);
+  std::fprintf(stderr, "[rules] gen %d: Timer Ball on turn %u: x%u.%u instead of x%u.%u\n", xd::rulegen::Gen(), turn, *rate / 10u, *rate % 10u, was / 10u,
+               was % 10u);
+}
+
+[[maybe_unused]] const bool sBallRateHooked = [] {
+  sPrevBallRate = PortXD_SafariCatchRate;
+  PortXD_SafariCatchRate = BallRate;
+  return true;
+}();
 }
 
 namespace xd::gennum {

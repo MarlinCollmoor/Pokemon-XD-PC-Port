@@ -329,6 +329,12 @@ struct State {
 bool sKept = false;
 bool sAnnounce = true;
 int32_t sLastSeen[kSpots] = {-1, -1, -1};
+// Every spot's list is checked against what you have caught: right after loading, every kPruneEvery steps and whenever a
+// Pokemon leaves a spot (so a catch elsewhere, a snag or a trade also clears that line from all three lists).
+constexpr uint32_t kPruneEvery = 120;
+uint32_t sPruneSteps = 0;
+std::set<uint16_t> sPrunedFor;
+bool sPrunedOnce = false;
 
 bool InAnyWindow(uint16_t id) {
   for (const auto& w : sState.window) {
@@ -337,11 +343,19 @@ bool InAnyWindow(uint16_t id) {
   return false;
 }
 
+// A species you have, or one of whose evolution line you have.
+struct Owned {
+  const std::set<uint16_t>& caught;
+  std::set<uint16_t> lines;
+  explicit Owned(const std::set<uint16_t>& c) : caught(c) {
+    for (uint16_t id : c) lines.insert(LineOf(id));
+  }
+  bool operator()(uint16_t id) const { return caught.count(id) != 0 || lines.count(LineOf(id)) != 0; }
+};
+
 // Drops the species of the lines you have caught from the spot's list and fills it up to the table's rows from the deck.
 void Refill(int place, uint32_t rows, const std::set<uint16_t>& caught) {
-  std::set<uint16_t> lines;
-  for (uint16_t c : caught) lines.insert(LineOf(c));
-  const auto owned = [&](uint16_t id) { return caught.count(id) != 0 || lines.count(LineOf(id)) != 0; };
+  const Owned owned(caught);
   auto& w = sState.window[place];
   std::string dropped;
   for (uint16_t id : w) {
@@ -428,6 +442,27 @@ void Announce(Rotation rot, size_t caughtCount) {
   }
 }
 
+// Takes the lines you have caught off every spot's list (once per change of what you have caught). A spot whose Pokemon
+// is waiting and was dropped keeps its table as it is until that Pokemon leaves, since the battle reads its level there.
+void Prune(const std::set<uint16_t>& caught) {
+  if (sPrunedOnce && caught == sPrunedFor) return;
+  sPrunedOnce = true;
+  sPrunedFor = caught;
+  const Owned owned(caught);
+  for (int place = 0; place < PlaceCount(); place++) {
+    const uint32_t rows = RowsOf(TableOf(place));
+    auto& w = sState.window[place];
+    if (rows == 0 || w.empty() || std::none_of(w.begin(), w.end(), owned)) continue;
+    Refill(place, rows, caught);
+    if (Write(place)) {
+      LogDeal(place, "lines you have caught taken off the list", caught.size());
+    } else {
+      std::fprintf(stderr, "[spots] %s: list now %s; the spot takes it once %s leaves\n", kSpotName[place], ListOf(w).c_str(),
+                   Name(Present(place)).c_str());
+    }
+  }
+}
+
 // Before the game's own check: a Pokemon that left (caught or beaten in battle) makes room, a fresh save gets its first
 // deal, a list read from the save goes back into the table.
 void Before(Rotation rot) {
@@ -464,6 +499,8 @@ void Before(Rotation rot) {
     if (Write(place)) LogDeal(place, why.empty() ? "this save's list put back" : why, haveCaught ? caught.size() : xd::pokedex::Player().caught.size());
     sLastSeen[place] = present;
   }
+  if (haveCaught || sPruneSteps == 0) Prune(need());
+  sPruneSteps = (sPruneSteps + 1) % kPruneEvery;
 }
 
 // After the game's own check: log who came, and a Pokemon that ate up the snacks and left makes room.
@@ -491,6 +528,7 @@ void After(Rotation rot, const uint16_t before[kSpots]) {
         Refill(place, RowsOf(TableOf(place)), caught);
         Write(place);
         LogDeal(place, Name(before[place]) + " ate the snacks and left", caught.size());
+        Prune(caught);
       }
     }
     sLastSeen[place] = now;
@@ -558,6 +596,9 @@ void Reset() {
   sKept = false;
   sAnnounce = true;
   for (auto& s : sLastSeen) s = -1;
+  sPruneSteps = 0;
+  sPrunedFor.clear();
+  sPrunedOnce = false;
 }
 
 std::vector<uint8_t> SaveSection() {

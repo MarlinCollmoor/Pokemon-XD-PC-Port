@@ -841,12 +841,22 @@ void apply(Slot* s, int number) {
       uint8_t* hi = nullptr;
       for (const Area& a : s->areas)
         if (a.name != nullptr && (std::strcmp(a.name, "low") == 0 || std::strcmp(a.name, "low2") == 0 || std::strcmp(a.name, "lowend") == 0)) hi = std::max(hi, a.address + a.bytes.size());
-      if (hi != nullptr && lowBase != nullptr && !PortMem_LowEnsureUsed(static_cast<size_t>(hi - lowBase))) {
-        sLastWhy = "this process already uses more of the game's memory than the saved one did";
-        std::fprintf(stderr, "[savestate] not loaded: this process already uses more of the port's game memory than the saved one did (saved %zu bytes, here %zu)\n",
-                     static_cast<size_t>(hi - lowBase), lowUsed);
+      // The port's game memory only grows (every module load that grows a table takes a new piece, the menu's shop
+      // goods each time it opens), so refusing a state made when less was used locked out a state after any menu
+      // in the same run. What was taken since is left as it is: the state's game never knew it, the port's pointers
+      // into it stay good, and the used mark stays where it is so nothing new lands on what the state puts back
+      // (as loading a state kept in memory always did).
+      const size_t saved = hi != nullptr && lowBase != nullptr ? static_cast<size_t>(hi - lowBase) : 0;
+      if (saved > lowUsed && !PortMem_LowEnsureUsed(saved)) {
+        sLastWhy = "the game's memory could not be made as big as when the state was saved";
+        std::fprintf(stderr, "[savestate] not loaded: the port's game memory could not be grown to the saved %zu bytes (here %zu)\n", saved,
+                     lowUsed);
         for (const Area& a : s->areas) std::fprintf(stderr, "[savestate]   saved area %s at %p size %zu\n", a.name, static_cast<void*>(a.address), a.bytes.size());
         return;
+      }
+      if (saved != 0 && saved < lowUsed) {
+        std::fprintf(stderr, "[savestate] the port's game memory grew since the state (saved %zu bytes, here %zu): the newer part is kept\n", saved,
+                     lowUsed);
       }
     }
     for (const Area& a : s->areas) {

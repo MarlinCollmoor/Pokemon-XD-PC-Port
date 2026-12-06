@@ -23,6 +23,11 @@ void fightMenuCloseMsg(void);
 extern uint8_t ServerWork[8];
 int PortXD_CheatCatchOn(void);
 extern uint32_t* __hsd_rand_seed_hold;
+void* fightOutPokemonGetPokemonPtr(void* fop);
+int32_t pokemon_GetHp(void* pokemon);
+int32_t pokemon_GetMaxHp(void* pokemon);
+uint16_t pokemon_GetDarkpokemonDataId(void* pokemon);
+uint8_t fightOutPokemonIsJoutaiDataId(void* fop, uint16_t id);
 }
 
 namespace {
@@ -41,6 +46,10 @@ struct Throw {
   bool caught = false;
   bool hideMiss = false;
   uint32_t value = 0, threshold = 0;
+  uint32_t cc = 0;
+  bool rated = false;
+  uint16_t ball = 0;
+  uint8_t catchRate = 0, rate = 0;
 };
 Throw sThrow;
 
@@ -76,6 +85,40 @@ void ThrowBegin(bool shadow) {
   sThrow = Throw();
   sThrow.begun = true;
   sThrow.shadow = shadow;
+}
+
+// The same integer steps as WS_BALL_THROW. A value of 255 or more (and the Master Ball) skips the
+// shake checks, so PortXD_CatchSqrt never sees that throw: log it here.
+void OnBallRate(void* target, uint16_t ball, uint8_t catchRate, uint8_t rate) {
+  Throw& t = sThrow;
+  t.rated = true;
+  t.ball = ball;
+  t.catchRate = catchRate;
+  t.rate = rate;
+  void* pokemon = target != nullptr ? fightOutPokemonGetPokemonPtr(target) : nullptr;
+  if (pokemon == nullptr) return;
+  const char* why = nullptr;
+  uint32_t value = 0;
+  if (ball == 1) {
+    why = "Master Ball";
+  } else if (pokemon_GetDarkpokemonDataId(pokemon) == 1) {
+    why = "Shadow entry 1 is always caught";
+  } else {
+    const int32_t hp = pokemon_GetHp(pokemon), maxHp = pokemon_GetMaxHp(pokemon);
+    if (maxHp <= 0) return;
+    value = static_cast<uint32_t>((static_cast<int32_t>(catchRate * rate) / 10 * (maxHp * 3 - hp * 2)) / (maxHp * 3));
+    if (fightOutPokemonIsJoutaiDataId(target, 8) == 1 || fightOutPokemonIsJoutaiDataId(target, 7) == 1) {
+      value *= 2;
+    }
+    if (fightOutPokemonIsJoutaiDataId(target, 3) == 1 || fightOutPokemonIsJoutaiDataId(target, 4) == 1 || fightOutPokemonIsJoutaiDataId(target, 5) == 1 ||
+        fightOutPokemonIsJoutaiDataId(target, 6) == 1) {
+      value = value * 15 / 10;
+    }
+    if (value >= 0xFF) why = "value 255 or more";
+  }
+  if (why != nullptr) {
+    std::fprintf(stderr, "[catch] chance: ball %u (x%u.%u), catch rate %u, value %u -> 100%% (%s)\n", ball, rate / 10u, rate % 10u, catchRate, value, why);
+  }
 }
 
 uint32_t ShakeRand() {
@@ -137,6 +180,7 @@ extern "C" double PortXD_CatchSqrt(double x) {
       return r;
     }
     t.eligible = true;
+    t.cc = cc;
     const uint32_t state = __hsd_rand_seed_hold != nullptr ? *__hsd_rand_seed_hold : 0u;
     uint32_t roll = xd::catching::CriticalRoll(HSD_Rand());
     static const char* testRoll = std::getenv("XD_CATCH_TEST_ROLL");
@@ -150,6 +194,18 @@ extern "C" double PortXD_CatchSqrt(double x) {
   } else if (t.phase == 1) {
     t.phase = 2;
     t.threshold = 0xFFFF0u / static_cast<uint32_t>(r);
+    // Each shake passes when a 16-bit roll is below the threshold. Four passes catch it; a critical
+    // capture needs one.
+    const double shake = t.threshold >= 0x10000u ? 1.0 : t.threshold / 65536.0;
+    const double four = shake * shake * shake * shake;
+    const double crit = t.cc / 256.0;
+    const double total = PortXD_CheatCatchOn() != 0 ? 1.0 : crit * shake + (1.0 - crit) * four;
+    char ballText[48] = "";
+    if (t.rated) std::snprintf(ballText, sizeof ballText, "ball %u (x%u.%u), catch rate %u, ", t.ball, t.rate / 10u, t.rate % 10u, t.catchRate);
+    char critText[96] = "";
+    if (t.cc > 0) std::snprintf(critText, sizeof critText, " (critical capture %u/256, then one shake)", t.cc);
+    std::fprintf(stderr, "[catch] chance: %svalue %u -> each shake %.1f%%, catch %.2f%%%s%s\n", ballText, t.value, shake * 100.0, total * 100.0, critText,
+                 PortXD_CheatCatchOn() != 0 ? " (catch cheat on)" : "");
   }
   return r;
 }

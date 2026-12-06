@@ -2,6 +2,7 @@
 
 #include "gen_numbers.h"
 #include "xd_challenges.h"
+#include "xd_critical_capture.h"
 #include "xd_gen4.h"
 #include "xd_gen57.h"
 #include "xd_xg.h"
@@ -318,8 +319,14 @@ void (*sPrevBallRate)(void*, uint16_t, uint8_t*, uint8_t*) = nullptr;
 // WS_BALL_THROW's ball multiplier is in tenths (10 = x1). From Black / White on the Timer Ball is
 // 1 + turns passed * 1229/4096 (about +0.3 a turn) up to x4: x1 on turn 1, x4 from turn 11.
 // XD's turn counter is already 1 on the first turn (XD's own formula gives x1.1 there).
+void TimerBall(uint16_t ball, uint8_t* rate);
 void BallRate(void* target, uint16_t ball, uint8_t* catchRate, uint8_t* rate) {
   if (sPrevBallRate != nullptr) sPrevBallRate(target, ball, catchRate, rate);
+  TimerBall(ball, rate);
+  if (catchRate != nullptr && rate != nullptr) xd::catching::OnBallRate(target, ball, *catchRate, *rate);
+}
+
+void TimerBall(uint16_t ball, uint8_t* rate) {
   if (ball != kTimerBall || rate == nullptr || xd::rulegen::Gen() < 5) return;
   const uint32_t turn = fightFloor_GetTurnCount(nullptr);
   const uint32_t passed = turn > 0 ? turn - 1 : 0;

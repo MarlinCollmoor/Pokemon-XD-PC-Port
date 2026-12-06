@@ -9222,6 +9222,9 @@
 = Modern Exp. Share
 > Multi Exp. moderne
 
+= For this playthrough: on, Pokemon that didn't battle get half the experience of the ones that did (the Gen 6 and 7 rule). Kept with this save; it counts from the next experience given out.
+> Pour cette partie : activé, les Pokémon qui n'ont pas combattu reçoivent la moitié de l'expérience de ceux qui ont combattu (la règle des 6e et 7e générations). Conservé avec cette sauvegarde ; compte dès la prochaine expérience gagnée.
+
 = %s (needs %s)
 > %s (demande : %s)
 

@@ -9222,6 +9222,9 @@
 = Modern Exp. Share
 > Moderner EP-Teiler
 
+= For this playthrough: on, Pokemon that didn't battle get half the experience of the ones that did (the Gen 6 and 7 rule). Kept with this save; it counts from the next experience given out.
+> Für diesen Spielstand: An heißt, Pokémon, die nicht gekämpft haben, bekommen die Hälfte der Erfahrung der kämpfenden (die Regel der 6. und 7. Generation). Wird mit diesem Spielstand gespeichert und gilt ab der nächsten vergebenen Erfahrung.
+
 = %s (needs %s)
 > %s (braucht: %s)
 

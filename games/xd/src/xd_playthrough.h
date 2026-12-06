@@ -38,6 +38,10 @@ engine::playthrough::Setup SetupOf(engine::playthrough::Engine engine, const std
                                    const std::vector<std::string>& options = {});
 const std::vector<std::string>& CurrentOptions();
 void OptionsChanged(const std::vector<std::string>& options, const std::string& note);
+// The Modern Exp. Share of the playthrough being played (Enhanced only): the settings menu turns it on or off,
+// and the change is written to the save's setup file (or kept for the first save of a new game).
+bool ExpShareChangeable();
+bool SetExpShare(bool on);
 const std::string& LoadedRandomizer();
 std::string BootRandomizer();
 void RandomizerMade(const std::string& code);

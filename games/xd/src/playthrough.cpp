@@ -693,6 +693,33 @@ void OptionsChanged(const std::vector<std::string>& options, const std::string& 
   if (!note.empty()) Note(note);
 }
 
+bool ExpShareChangeable() {
+  return sChosen != Chosen::None && !sCurrentUnknown && sCurrent.engine == ep::Engine::Enhanced && xd::expshare::TestSwitch().empty() &&
+         !EnvIs("XD_REQUIRE_ORIGINAL", "1") && (sPending || (sCardState == CardState::Setup && sCardId.found));
+}
+
+bool SetExpShare(bool on) {
+  if (!ExpShareChangeable()) return false;
+  auto put = [on](std::vector<std::string>& options) {
+    options.erase(std::remove(options.begin(), options.end(), std::string(xd::expshare::kOption)), options.end());
+    if (on) options.push_back(xd::expshare::kOption);
+  };
+  put(sCurrent.options);
+  xd::expshare::SetActive(sCurrent.options, "settings menu");
+  const char* what = on ? "Modern Exp. Share turned on" : "Modern Exp. Share turned off";
+  std::fprintf(stderr, "[exp share] %s for this playthrough\n", what);
+  if (sPending) {
+    put(sPendingSetup.options);
+    Note(std::string(what) + " (kept with the save at its first save)");
+    return true;
+  }
+  put(sCardSetup.options);
+  sTablesDue = true;
+  Note(what);
+  RecordSetupChanged(what);
+  return true;
+}
+
 std::string RandomizerOf(const ep::Setup& s) {
   return s.randomizer.empty() || xd::xg::Off(xd::xg::Feature::Randomizer) != nullptr ? std::string() : s.seed;
 }

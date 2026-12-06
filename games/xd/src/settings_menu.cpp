@@ -1044,6 +1044,7 @@ const Row kRows[] = {
     {"audio.ff_music", [] { return Tr("Music while fast-forwarding"); }, 0, true, ""},
     {"audio.ff_effects", [] { return Tr("Effects while fast-forwarding"); }, 0, true, ""},
     {"gameplay.physical_special_split", [] { return Tr("Physical/special split"); }, 0, true, ""},
+    {"x.exp_share", [] { return Tr("Modern Exp. Share"); }, 0, true, ""},
     {"gameplay.tm_move_names", [] { return Tr("TMs show their move"); }, 0, true, ""},
     {"gameplay.random_forms", [] { return Tr("Random looks"); }, 0, true, ""},
     {"video.battle_revolution_models", [] { return Tr("Battle Revolution models"); }, 0, true, ""},
@@ -1092,7 +1093,7 @@ int SectionOf(const Row& r) {
   if (id.rfind("video.", 0) == 0) return 0;
   if (id.rfind("audio.ff_", 0) == 0) return 2;
   if (id.rfind("audio.", 0) == 0) return 1;
-  if (id.rfind("gameplay.", 0) == 0) return 2;
+  if (id.rfind("gameplay.", 0) == 0 || id == "x.exp_share") return 2;
   if (id.rfind("controls.", 0) == 0 || id.rfind("touch.", 0) == 0) return 3;
   return 4;
 }
@@ -1196,6 +1197,7 @@ bool IsTimerRow(const Row& r) { return TimerWhich(r) >= 0; }
 bool IsStatsRow(const Row& r) { return r.id != nullptr && std::strcmp(r.id, "x.play_stats") == 0; }
 bool IsModsRow(const Row& r) { return r.id != nullptr && std::strcmp(r.id, "x.mods") == 0; }
 bool IsSpecialRow(const Row& r) { return IsTimerRow(r) || IsStatsRow(r) || IsModsRow(r); }
+bool IsExpRow(const Row& r) { return r.id != nullptr && std::strcmp(r.id, "x.exp_share") == 0; }
 const char* const kTimerModes[] = {"Off", "Real time", "Without loads"};
 
 bool IsLanguageRow(const char* id) { return id != nullptr && std::strcmp(id, xd::languages::kSetting) == 0; }
@@ -1229,6 +1231,7 @@ bool RowShown(const Row& r) {
   if (IsTimerRow(r)) return true;
   if (IsModsRow(r)) return !sPageFromTitle && xd::scriptext::HasMenuEntries();
   if (IsStatsRow(r)) return xd::speedrun::PlaythroughChosen();
+  if (IsExpRow(r)) return xd::pt::ExpShareChangeable();
   if (IsActionRow(r.id)) return LanguagePending() && !sLangAck;
   if (std::strcmp(r.id, "audio.ff_effects") == 0) {
     const size_t m = es::Global().Find("audio.ff_music");
@@ -1252,7 +1255,7 @@ std::string ShortOf(const char* english);
 std::string ValueShortAt(const Row& r, int32_t value) {
   if (r.id == nullptr) return "";
   if (IsTimerRow(r)) return ShortOf(xd::speedrun::RowName(TimerWhich(r), value));
-  if (IsModsRow(r) || IsStatsRow(r) || IsActionRow(r.id)) return "";
+  if (IsModsRow(r) || IsStatsRow(r) || IsExpRow(r) || IsActionRow(r.id)) return "";
   const es::Registry& reg = es::Global();
   const es::Definition& d = reg.Get(reg.Find(r.id));
   if (d.type == es::Type::Enum && value >= 0 && value < static_cast<int32_t>(d.choices.size())) return ShortOf(d.choices[value].name.c_str());
@@ -1284,7 +1287,7 @@ std::string ValueTextAt(const Row& r, const es::Value& v) {
 }
 
 std::string ValueShort(const Row& r) {
-  if (r.id == nullptr || IsModsRow(r) || IsStatsRow(r) || IsActionRow(r.id)) return "";
+  if (r.id == nullptr || IsModsRow(r) || IsStatsRow(r) || IsExpRow(r) || IsActionRow(r.id)) return "";
   if (IsTimerRow(r)) return ValueShortAt(r, xd::speedrun::RowValue(TimerWhich(r)));
   const es::Registry& reg = es::Global();
   return ValueShortAt(r, reg.ValueOf(reg.Find(r.id)).i);
@@ -1295,6 +1298,7 @@ std::string ValueText(const Row& r) {
   if (IsTimerRow(r)) return Tr(xd::speedrun::RowName(TimerWhich(r), xd::speedrun::RowValue(TimerWhich(r))));
   if (IsModsRow(r)) return "";
   if (IsStatsRow(r)) return Tr("See below");
+  if (IsExpRow(r)) return xd::expshare::Active() ? Tr("On") : Tr("Off");
   if (IsActionRow(r.id)) return std::strcmp(r.id, "language.restart_now") == 0 && sLangConfirm ? Tr("Press A again") : "";
   const es::Registry& reg = es::Global();
   return ValueTextAt(r, reg.ValueOf(reg.Find(r.id)));
@@ -1309,6 +1313,7 @@ std::vector<std::pair<std::string, std::string>> RowValueForms(const Row& r) {
   }
   if (IsModsRow(r)) return {{"", ""}};
   if (IsStatsRow(r)) return {{Tr("See below"), ""}};
+  if (IsExpRow(r)) return {{Tr("On"), ""}, {Tr("Off"), ""}};
   if (IsActionRow(r.id)) return {{"", ""}, {Tr("Press A again"), ""}};
   const es::Registry& reg = es::Global();
   const size_t i = reg.Find(r.id);
@@ -1372,6 +1377,10 @@ void Change(const Row& r, int dir) {
     return;
   }
   if (IsStatsRow(r) || IsModsRow(r)) return;
+  if (IsExpRow(r)) {
+    if (xd::pt::SetExpShare(!xd::expshare::Active())) sPage.changed = true;
+    return;
+  }
   if (IsActionRow(r.id)) return;
   es::Registry& reg = es::Global();
   const size_t i = reg.Find(r.id);
@@ -1474,6 +1483,7 @@ void KeepOptionsPictures() {
 }
 
 bool TwoChoices(const Row& r) {
+  if (IsExpRow(r)) return true;
   if (r.id == nullptr || IsSpecialRow(r) || IsActionRow(r.id)) return false;
   const es::Registry& reg = es::Global();
   if (reg.Find(r.id) == es::kNoSetting) return false;
@@ -1482,6 +1492,10 @@ bool TwoChoices(const Row& r) {
 }
 
 int ChoiceNames(const Row& r, std::string& left, std::string& right) {
+  if (IsExpRow(r)) {
+    left = Tr("On"), right = Tr("Off");
+    return xd::expshare::Active() ? 0 : 1;
+  }
   const es::Registry& reg = es::Global();
   const size_t i = reg.Find(r.id);
   const es::Definition& d = reg.Get(i);
@@ -1560,6 +1574,10 @@ std::string Description(const Row& r) {
   if (IsTimerRow(r)) return xd::speedrun::TimerRowInfo(TimerWhich(r));
   if (IsModsRow(r)) return Tr("The things mods let you do from here. Choose one and press A.");
   if (IsStatsRow(r)) return xd::speedrun::StatsText();
+  if (IsExpRow(r)) {
+    return Tr("For this playthrough: on, Pokemon that didn't battle get half the experience of the ones that did (the Gen 6 and 7 rule). "
+              "Kept with this save; it counts from the next experience given out.");
+  }
   if (cw::IsRow(r.id)) {
     return sPageFromTitle ? Fmt(Tr("Cheats for this save. Once on, %s opens the cheat menu while you play."), cw::KeyName().c_str())
                           : Fmt(Tr("Cheats for this save: %s opens the cheat menu."), cw::KeyName().c_str());

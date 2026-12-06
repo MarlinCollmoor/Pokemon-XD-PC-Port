@@ -9222,6 +9222,9 @@
 = Modern Exp. Share
 > Repartir Exp. moderno
 
+= For this playthrough: on, Pokemon that didn't battle get half the experience of the ones that did (the Gen 6 and 7 rule). Kept with this save; it counts from the next experience given out.
+> Para esta partida: con Sí, los Pokémon que no han combatido reciben la mitad de la experiencia de los que sí (la regla de las generaciones 6 y 7). Se guarda con esta partida y cuenta desde la próxima experiencia que se reparta.
+
 = %s (needs %s)
 > %s (necesita: %s)
 

@@ -9221,6 +9221,9 @@
 = Modern Exp. Share
 > げんだいしきがくしゅうそうち
 
+= For this playthrough: on, Pokemon that didn't battle get half the experience of the ones that did (the Gen 6 and 7 rule). Kept with this save; it counts from the next experience given out.
+> このプレイの せってい:オンにすると、たたかわなかったポケモンも、たたかったポケモンの半分のけいけんちをもらえます(第6・第7世代のルール)。このセーブといっしょに保存され、つぎにもらうけいけんちから有効です。
+
 = %s (needs %s)
 > %s(%s が必要)
 

@@ -1260,12 +1260,25 @@ const xb::Convert* ConvertFor(void* attacker, uint16_t waza, uint16_t type) {
   }
   return nullptr;
 }
+// The damage calc is mostly handed the move's type after WazaType has already turned it (fightWaza_GetZokusei is
+// PortXD_Gen4WazaZokusei there: a Refrigerate Normal move arrives as Ice), and only sometimes the move's own type (-1).
+// So a conversion counts when it matches the type as given, or when it turned the move's own type into the given one.
+const xb::Convert* ConvertedHit(void* attacker, uint16_t waza, uint16_t type) {
+  if (const xb::Convert* k = ConvertFor(attacker, waza, type)) return k;
+  const uint16_t own = wazaDB_GetZokuseiDataId(waza);
+  if (own == type) return nullptr;
+  const xb::Convert* k = ConvertFor(attacker, waza, own);
+  return k != nullptr && k->to == type ? k : nullptr;
+}
 int32_t AuraAndConvert(void* attacker, void* defender, uint16_t waza, uint16_t type, int32_t damage) {
   (void)defender;
-  if (const xb::Convert* k = ConvertFor(attacker, waza, type); k != nullptr && wazaDB_GetIryoku(waza) > 0) {
-    damage = Scale(damage, k->percent);
+  const xb::Convert* conv = ConvertedHit(attacker, waza, type);
+  if (conv != nullptr && wazaDB_GetIryoku(waza) > 0) {
+    static int told = 0;
+    if (told++ < 8) Log("type-changing ability: ", "move " + std::to_string(waza) + " is type " + std::to_string(conv->to) + ", power x" + std::to_string(conv->percent) + "%");
+    damage = Scale(damage, conv->percent);
   }
-  const uint16_t shownType = [&]() { const xb::Convert* k = ConvertFor(attacker, waza, type); return k != nullptr ? static_cast<uint16_t>(k->to) : type; }();
+  const uint16_t shownType = conv != nullptr ? static_cast<uint16_t>(conv->to) : type;
   AuraScan s{shownType, 133, false, false};
   fightFloorLoopValidFightOutPokemon(nullptr, ScanAura, &s, 0);
   if (s.found) damage = Scale(damage, s.broken ? 75 : s.percent);

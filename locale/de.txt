@@ -10937,3 +10937,21 @@
 
 = NEW
 > NEU
+
+= Reusable TMs
+> Wiederverwendbare TMs
+
+= A TM stays in your BAG after it teaches its move, so you can teach it to as many Pokemon as you like, as in Pokemon XG and in the games from Black and White on. HMs were never used up. Works at once and with a save you already have; TMs used up before stay gone.
+> Eine TM bleibt nach dem Lehren ihrer Attacke im BEUTEL, sodass Sie sie beliebig vielen Pokémon beibringen können, wie in Pokémon XG und in den Spielen ab Schwarz und Weiß. VMs wurden nie verbraucht. Wirkt sofort und mit einem vorhandenen Spielstand; bereits verbrauchte TMs bleiben weg.
+
+= Add COUPONS
+> COUPONS hinzufügen
+
+= You have %s. Left / right: how many. A adds them to your POKé COUPONS.
+> Sie haben %s. Links / rechts: wie viele. A fügt sie Ihren POKé COUPONS hinzu.
+
+= Your POKé COUPONS are already at the most.
+> Ihre POKé COUPONS sind bereits am Maximum.
+
+= +%s POKé COUPONS.
+> +%s POKé COUPONS.

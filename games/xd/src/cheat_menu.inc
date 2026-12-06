@@ -4,7 +4,7 @@ using bag::kArrows;
 const uint8_t kWhite[4] = {0xF0, 0xF0, 0xF0, 0xFF};
 const uint8_t kGrey[4] = {0x80, 0x80, 0x84, 0xFF};
 
-enum class Kind { Toggle, Choice, Picker, Candy, Purify };
+enum class Kind { Toggle, Choice, Picker, Candy, Coupons, Purify };
 struct CRow {
   const char* setting;
   const char* (*label)();
@@ -28,6 +28,7 @@ const CRow kCheatRows[] = {
     {"cheats.level_cap_off", [] { return Tr("Ignore level cap"); }, Kind::Toggle, 1},
     {"cheats.money_infinite", [] { return Tr("Endless money"); }, Kind::Toggle, 2},
     {"cheats.coupons_infinite", [] { return Tr("Endless COUPONS"); }, Kind::Toggle, 2},
+    {nullptr, [] { return Tr("Add COUPONS"); }, Kind::Coupons, 2},
     {nullptr, [] { return Tr("Get any item"); }, Kind::Picker, 2},
     {nullptr, nullptr, Kind::Candy, 2},
     {"cheats.shiny", [] { return Tr("Shiny chance"); }, Kind::Choice, 3},
@@ -179,6 +180,9 @@ int InBag(uint16_t id) {
   return n;
 }
 long Money() { return static_cast<long>(static_cast<uint32_t>(heroGetStatus(nullptr, 0xC, 0))); }
+long Coupons() { return static_cast<long>(static_cast<uint32_t>(heroGetStatus(nullptr, 0xD, 0))); }
+// The PDA shows at most seven digits, so the cheat never takes the coupons past 9,999,999.
+constexpr long kMaxCoupons = 9999999;
 std::map<uint16_t, int> sPending;
 
 std::string CandyLabel() {
@@ -195,6 +199,7 @@ struct State {
   int group = 0;
   int cursor[kGroups] = {0, 0, 0, 0};
   int candy = 10;
+  int coupons = 10000;
   bool picker = false;
   int pocket = 1;
   int item[kPockets] = {0, 0, 0, 0, 0}, first[kPockets] = {0, 0, 0, 0, 0};
@@ -208,6 +213,7 @@ struct State {
   ImVec2 lastMouse{-1.f, -1.f};
 } S;
 constexpr int kCandySteps[] = {1, 5, 10, 25, 50, 99};
+constexpr int kCouponSteps[] = {1000, 5000, 10000, 50000, 100000, 1000000};
 
 std::vector<int> RowsOf(int g) {
   std::vector<int> v;
@@ -222,6 +228,7 @@ std::string ValueTextOf(const CRow& r) {
   case Kind::Toggle: return ValueOf(r) != 0 ? Tr("On") : Tr("Off");
   case Kind::Choice: return ChoiceText(r, ValueOf(r));
   case Kind::Candy: return Fmt(Tr("\xC3\x97%d"), S.candy);
+  case Kind::Coupons: return "+" + Thousands(S.coupons);
   default: return "";
   }
 }
@@ -231,6 +238,7 @@ std::string DescriptionOf(const CRow& r) {
   if (r.kind == Kind::Purify) return Tr("A opens the heart of every Shadow POKéMON in your party: purify them at the next chance.");
   if (RowMissing(r)) return Tr("Not in this version yet: the game has no safe switch for this.");
   if (r.kind == Kind::Candy) return Fmt(Tr("Left / right: how many. A puts them into your BAG (%s)."), CandyLabel().c_str());
+  if (r.kind == Kind::Coupons) return Fmt(Tr("You have %s. Left / right: how many. A adds them to your POK\xC3\xA9 COUPONS."), Thousands(Coupons()).c_str());
   const std::string id = r.setting;
   if (id == "cheats.catch_always") return Tr("Every BALL you throw catches on the first try.");
   if (id == "cheats.catch_trainers") return Tr("Throw BALLS at other trainers' POK\xC3\xA9MON too. Shadow POK\xC3\xA9MON are snagged as usual.");
@@ -435,9 +443,9 @@ void Open(void*) {
   const int group = S.group;
   int cursor[kGroups];
   std::copy(std::begin(S.cursor), std::end(S.cursor), cursor);
-  const int candy = S.candy, pocket = S.pocket;
+  const int candy = S.candy, coupons = S.coupons, pocket = S.pocket;
   S = State();
-  S.group = group, S.candy = candy, S.pocket = pocket;
+  S.group = group, S.candy = candy, S.coupons = coupons, S.pocket = pocket;
   std::copy(std::begin(cursor), std::end(cursor), S.cursor);
   S.age.Reset();
   sChanged = false;
@@ -612,6 +620,27 @@ bool Frame(void*, const PortMenuInput* in) {
           if (PortXD_CheatDo(("candy " + std::to_string(S.candy)).c_str()) != 0) {
             if (sCandy != 0) sPending[sCandy] += S.candy;
             Say(Fmt(Tr("%s \xC3\x97%d will be in your BAG."), CandyLabel().c_str(), S.candy));
+            sound = kSoundChoose;
+          } else {
+            Say(Tr("Not possible now."));
+            sound = kSoundBack;
+          }
+        }
+      } else if (r.kind == Kind::Coupons) {
+        if (dir != 0 && !click) {
+          int at = 0;
+          for (int i = 0; i < static_cast<int>(std::size(kCouponSteps)); i++) {
+            if (kCouponSteps[i] == S.coupons) at = i;
+          }
+          at = std::clamp(at + dir, 0, static_cast<int>(std::size(kCouponSteps)) - 1);
+          if (kCouponSteps[at] != S.coupons) S.coupons = kCouponSteps[at], sound = kSoundMove;
+        } else if (a) {
+          const long add = std::min<long>(S.coupons, kMaxCoupons - Coupons());
+          if (add <= 0) {
+            Say(Tr("Your POK\xC3\xA9 COUPONS are already at the most."));
+            sound = kSoundBack;
+          } else if (PortXD_CheatDo(("coupons " + std::to_string(add)).c_str()) != 0) {
+            Say(Fmt(Tr("+%s POK\xC3\xA9 COUPONS."), Thousands(add).c_str()));
             sound = kSoundChoose;
           } else {
             Say(Tr("Not possible now."));

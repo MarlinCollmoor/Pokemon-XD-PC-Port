@@ -1046,6 +1046,7 @@ const Row kRows[] = {
     {"gameplay.physical_special_split", [] { return Tr("Physical/special split"); }, 0, true, ""},
     {"x.exp_share", [] { return Tr("Modern Exp. Share"); }, 0, true, ""},
     {"gameplay.tm_move_names", [] { return Tr("TMs show their move"); }, 0, true, ""},
+    {"gameplay.reusable_tms", [] { return Tr("Reusable TMs"); }, 0, true, ""},
     {"gameplay.random_forms", [] { return Tr("Random looks"); }, 0, true, ""},
     {"video.battle_revolution_models", [] { return Tr("Battle Revolution models"); }, 0, true, ""},
     {"system.pause_on_focus_loss", [] { return Tr("Pause in the background"); }, 0, true, ""},

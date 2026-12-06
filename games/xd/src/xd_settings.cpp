@@ -79,6 +79,20 @@ static void RegisterIvEvPage(es::Registry& registry) {
                    .Implemented());
 }
 
+// Reusable TMs (games/xd/src/reusable_tms.cpp).
+static void RegisterReusableTms(es::Registry& registry) {
+  using D = es::Definition;
+  using C = es::Category;
+  registry.Add(D::Bool("gameplay.reusable_tms", C::Gameplay, "Reusable TMs",
+                       "A TM stays in your BAG after it teaches its move, so you can teach it to as many Pokemon as you like, as "
+                       "in Pokemon XG and in the games from Black and White on. HMs were never used up. Works at once and with a "
+                       "save you already have; TMs used up before stay gone.",
+                       false, false)
+                   .OriginalNote("a TM is gone once it has taught its move.")
+                   .ForGames({kGameId})
+                   .Implemented());
+}
+
 void Register(es::Registry& registry) {
   es::RegisterStandardSettings(registry);
   engine::controls::RegisterSettings(registry);
@@ -92,6 +106,7 @@ void Register(es::Registry& registry) {
                    .ForGames({kGameId}));
   RegisterHarder(registry);
   RegisterIvEvPage(registry);
+  RegisterReusableTms(registry);
   registry.Add(D::Enum("system.language", C::System, "Language",
                        "The language of the game's texts, menus and pictures. English (US) is the USA game as it is. The "
                        "others come from the European (PAL) copy of the game, added on the launcher's Extra assets page "

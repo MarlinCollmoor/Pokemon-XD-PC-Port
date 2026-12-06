@@ -29,6 +29,7 @@
 #include "xd_extra_shadows.h"
 #include "xd_pc_boxes.h"
 #include "xd_spot_rotation.h"
+#include "xd_ivev.h"
 #include "xd_user_folder.h"
 #include "xd_xg.h"
 #include "tables_file.h"
@@ -353,6 +354,7 @@ extern "C" void PortXD_PlaythroughBoot(void) {
   xd::memo::RegisterSaveExt();
   xd::shadowrows::RegisterSaveExt();
   xd::spots::RegisterSaveExt();
+  xd::ivev::RegisterSaveExt();
   xd::pcboxes::Install();
   if (const char* e = std::getenv("XD_PC_BOXES"); e != nullptr && std::atoi(e) > 8) xd::pcboxes::Configure(std::atoi(e));
   PortXD_SetSaveExtHooks(PortXD_SaveExtBeforeWrite, PortXD_SaveExtAfterWrite, PortXD_SaveExtOnRead);
@@ -1126,6 +1128,7 @@ void NoteNewGameCreated() {
   sNewGameCreated = true;
   xd::pokedex::NewPlaythrough();
   xd::spots::NewPlaythrough();
+  xd::ivev::NewPlaythrough();
   if (sChosen != Chosen::NewGame) {
     xd::scriptext::ClearValues("new game (no setup screen)");
     xd::challenges::SetState({}, "new game (no setup screen)");

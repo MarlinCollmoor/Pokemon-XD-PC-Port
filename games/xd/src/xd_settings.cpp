@@ -65,6 +65,20 @@ static void RegisterHarder(es::Registry& registry) {
                    .Implemented());
 }
 
+// The IV/EV page of the summary (games/xd/src/ivev_page.cpp). Editing on it is the cheat cheats.ivev_editor.
+static void RegisterIvEvPage(es::Registry& registry) {
+  using D = es::Definition;
+  using C = es::Category;
+  registry.Add(D::Bool("gameplay.ivev_page", C::Gameplay, "Summary: IV/EV page",
+                       "A fifth page in a Pokemon's summary (party, PC box and battle) shows its base stats, IVs and EVs. "
+                       "Effort values from battles then stop at 252 in one stat, as in the newest games (at most 510 in all, as "
+                       "always); the stats are the same. Changing the values on the page is the cheat \"IV/EV editor\".",
+                       false, true)
+                   .OriginalNote("the summary has four pages and shows no IVs or EVs.")
+                   .ForGames({kGameId})
+                   .Implemented());
+}
+
 void Register(es::Registry& registry) {
   es::RegisterStandardSettings(registry);
   engine::controls::RegisterSettings(registry);
@@ -77,6 +91,7 @@ void Register(es::Registry& registry) {
                       1, 10, 1, 1)
                    .ForGames({kGameId}));
   RegisterHarder(registry);
+  RegisterIvEvPage(registry);
   registry.Add(D::Enum("system.language", C::System, "Language",
                        "The language of the game's texts, menus and pictures. English (US) is the USA game as it is. The "
                        "others come from the European (PAL) copy of the game, added on the launcher's Extra assets page "
@@ -210,6 +225,13 @@ static void RegisterCheats(es::Registry& registry) {
                    .Implemented());
   registry.Add(D::Bool("cheats.max_evs", C::System, "Cheat: maxed EVs",
                        "Pokemon you receive from now on have every effort value at the game's maximum (100).",
+                       false, false)
+                   .ForGames({kGameId})
+                   .Implemented());
+  registry.Add(D::Bool("cheats.ivev_editor", C::System, "Cheat: IV/EV editor",
+                       "The IV/EV page of a Pokemon's summary can change its IVs and EVs (from the party menu or the PC; not in "
+                       "battle, not for Shadow Pokemon or at level 100). The rules of the newest games hold: IVs 0-31, at most 252 "
+                       "EVs in one stat and 510 in all. Changed values count for the stats from the Pokemon's next level-up on.",
                        false, false)
                    .ForGames({kGameId})
                    .Implemented());

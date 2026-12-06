@@ -37,7 +37,7 @@ namespace es = engine::settings;
 namespace ep = engine::playthrough;
 
 enum CheatId {
-  kCatch = 0, kTrainers, kBalls, kExp, kLevelCap, kMoney, kCoupons, kShiny, kIvs, kEvs, kNoDamage, kWin, kCount
+  kCatch = 0, kTrainers, kBalls, kExp, kLevelCap, kMoney, kCoupons, kShiny, kIvs, kEvs, kNoDamage, kWin, kIvEvEditor, kCount
 };
 struct CheatInfo {
   const char* setting;
@@ -56,6 +56,7 @@ constexpr CheatInfo kInfo[kCount] = {
     {"cheats.max_evs", "maxed EVs"},
     {"cheats.no_damage", "no damage taken"},
     {"cheats.win_battles", "win every battle"},
+    {"cheats.ivev_editor", "IV/EV editor"},
 };
 
 std::atomic<int> sValue[kCount];
@@ -282,6 +283,7 @@ uint32_t PortXD_CatchRateDark(uint16_t id) {
   return darkPokemonBiosGetHokakuritu(id);
 }
 int PortXD_CheatCatchOn(void) { return sValue[kCatch].load(std::memory_order_relaxed) ? 1 : 0; }
+int PortXD_CheatIvEvEditorOn(void) { return sValue[kIvEvEditor].load(std::memory_order_relaxed) ? 1 : 0; }
 int32_t PortXD_BallDec(void* hero, uint32_t item, uint32_t amount, uint32_t index) {
   if (sValue[kBalls].load(std::memory_order_relaxed) && itemDB_GetKind(static_cast<uint16_t>(item)) == 1) {
     std::fprintf(stderr, "[cheats] ball %u not used up%c", item, 10);

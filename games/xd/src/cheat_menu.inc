@@ -33,6 +33,7 @@ const CRow kCheatRows[] = {
     {"cheats.shiny", [] { return Tr("Shiny chance"); }, Kind::Choice, 3},
     {"cheats.perfect_ivs", [] { return Tr("Perfect IVs"); }, Kind::Toggle, 3},
     {"cheats.max_evs", [] { return Tr("Perfect EVs"); }, Kind::Toggle, 3},
+    {"cheats.ivev_editor", [] { return Tr("IV/EV editor"); }, Kind::Toggle, 3},
     {"cheats.no_damage", [] { return Tr("No damage taken"); }, Kind::Toggle, 3},
     {"cheats.win_battles", [] { return Tr("Win every battle"); }, Kind::Toggle, 3},
     {nullptr, [] { return Tr("Purify at once"); }, Kind::Purify, 3},
@@ -247,6 +248,7 @@ std::string DescriptionOf(const CRow& r) {
   if (id == "cheats.shiny") return Tr("How often a POK\xC3\xA9MON is shiny. Normal: 1 in 8,192.");
   if (id == "cheats.perfect_ivs") return Tr("POK\xC3\xA9MON you get from now on have perfect IVs.");
   if (id == "cheats.max_evs") return Tr("POK\xC3\xA9MON you get from now on have the most EVs the game allows.");
+  if (id == "cheats.ivev_editor") return Tr("Change IVs and EVs on the summary's IV/EV page. They count from the next level-up on.");
   if (id == "cheats.no_damage") return Tr("Your POK\xC3\xA9MON take no damage in battle.");
   if (id == "cheats.win_battles") return Tr("Your first hit makes the foe's POK\xC3\xA9MON faint. Shadow POK\xC3\xA9MON keep 1 HP, so you can still snag them.");
   if (id == "cheats.purify_instant") return Tr("A Shadow POK\xC3\xA9MON's heart opens at once: purify it at the next chance.");

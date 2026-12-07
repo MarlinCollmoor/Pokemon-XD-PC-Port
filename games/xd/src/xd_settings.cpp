@@ -200,6 +200,12 @@ static void RegisterOrreMaster(es::Registry& registry) {
                    .OriginalNote("one Mega Evolution a battle.")
                    .ForGames({kGameId})
                    .Implemented());
+  registry.Add(D::Bool("gameplay.orre_legendaries", C::Gameplay, "Orre Colosseum: legendaries allowed",
+                       "You may enter the Orre Colosseum with legendary Pokemon in your party. Mt. Battle keeps its rule.",
+                       false, true)
+                   .OriginalNote("no legendary Pokemon in the Orre Colosseum.")
+                   .ForGames({kGameId})
+                   .Implemented());
 }
 
 static void RegisterCheats(es::Registry& registry) {

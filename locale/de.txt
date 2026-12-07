@@ -11001,6 +11001,15 @@
 = In the Orre Colosseum's Master battles you may Mega Evolve two of your Pokemon instead of one.
 > In den Meisterkämpfen des Orre-Kolosseums dürfen Sie zwei Ihrer Pokémon statt einem zur Mega-Entwicklung bringen.
 
+= Orre Colosseum: legendaries allowed
+> Orre-Kolosseum: legendäre Pokémon erlaubt
+
+= You may enter the Orre Colosseum with legendary Pokemon in your party. Mt. Battle keeps its rule.
+> Sie dürfen mit legendären Pokémon im Team am Orre-Kolosseum teilnehmen. Der Kampfberg behält seine Regel.
+
+= no legendary Pokemon in the Orre Colosseum.
+> keine legendären Pokémon im Orre-Kolosseum.
+
 = one Mega Evolution a battle.
 > eine Mega-Entwicklung pro Kampf.
 

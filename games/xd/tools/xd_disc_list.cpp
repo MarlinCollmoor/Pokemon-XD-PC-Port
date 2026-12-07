@@ -15,20 +15,55 @@ void collect(const char* path, uint32_t, void*) {
   const size_t n = std::strlen(path);
   if (n > 5 && std::strcmp(path + n - 5, ".fsys") == 0) sFsys.emplace_back(path);
 }
+
+// --find: every FSYS entry whose unpacked bytes hold the pattern (hex, e.g. 092B0035), with the offsets.
+int find_bytes(const char* hex) {
+  std::vector<uint8_t> pat;
+  for (const char* h = hex; h[0] != '\0' && h[1] != '\0'; h += 2) {
+    const char two[3] = {h[0], h[1], '\0'};
+    pat.push_back(static_cast<uint8_t>(std::strtoul(two, nullptr, 16)));
+  }
+  if (pat.empty()) return 2;
+  int hits = 0;
+  for (const std::string& path : sFsys) {
+    size_t size = 0;
+    uint8_t* data = PortDisc_ReadFile(path.c_str(), &size);
+    FsysArchive fsys{};
+    if (data == nullptr || !Fsys_Open(data, size, &fsys)) { PortDisc_Free(data); continue; }
+    for (uint32_t i = 0; i < fsys.count; i++) {
+      FsysEntry e{};
+      uint32_t n = 0;
+      if (!Fsys_Entry(&fsys, i, &e)) continue;
+      uint8_t* bytes = Fsys_Extract(&fsys, i, &n);
+      for (uint32_t at = 0; bytes != nullptr && at + pat.size() <= n; at++) {
+        if (std::memcmp(bytes + at, pat.data(), pat.size()) != 0) continue;
+        const uint32_t group = size >= 12 ? (uint32_t(data[8]) << 24 | uint32_t(data[9]) << 16 | uint32_t(data[10]) << 8 | data[11]) : 0;
+        std::printf("%-40s group 0x%08X #%-3u type %2u  %s  offset 0x%X\n", path.c_str(), group, i, e.type,
+                    e.name != nullptr ? e.name : "?", at);
+        hits++;
+      }
+      std::free(bytes);
+    }
+    PortDisc_Free(data);
+  }
+  std::printf("-- %d hit(s)\n", hits);
+  return 0;
+}
 }
 
 int main(int argc, char** argv) {
   if (argc < 2) {
-    std::fprintf(stderr, "Usage: %s <disc image> [type]\n", argv[0]);
+    std::fprintf(stderr, "Usage: %s <disc image> [type | --find <hex bytes>]\n", argv[0]);
     return 2;
   }
-  const long onlyType = argc >= 3 ? std::strtol(argv[2], nullptr, 0) : -1;
   char error[512];
   if (!PortDisc_Open(argv[1], error, sizeof(error))) {
     std::fprintf(stderr, "FAILED: %s\n", error);
     return 1;
   }
   PortDisc_ListFiles(collect, nullptr);
+  if (argc >= 4 && std::strcmp(argv[2], "--find") == 0) return find_bytes(argv[3]);
+  const long onlyType = argc >= 3 ? std::strtol(argv[2], nullptr, 0) : -1;
   std::map<uint32_t, int> typeCounts;
   for (const std::string& path : sFsys) {
     size_t size = 0;

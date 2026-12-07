@@ -305,8 +305,24 @@ const xb::AbilityDef* ItemFx(void* fop) {
 int Weather() { return static_cast<int>(fightFloorGetNowTenkouDataId(nullptr, 1)); }
 bool OnPlayersSide(void* fop) { return fightOutPokemonIsGcHeroFightOutPokemon(fop) != 0; }
 
+// While a Pokemon is being sent out (Appear), a message opened with fightSeqOpenMsg is dropped by the game: no box
+// shows. There it goes through a small battle script instead (show the text, wait, end), as the Gen 4 entry abilities'
+// messages do (gen4_ability_effects.cpp MessageScript).
+bool sAppearing = false;
+int sSaySlot = -1;
+
 void Say(int id, void* mon, uint32_t frames = 0x60) {
   if (id < 0) return;
+  if (sAppearing && sSaySlot >= 0) {
+    uint8_t* at = sScripts + kOffScripts + 0x40 * sSaySlot;
+    const uint8_t s[] = {0x11, 0, 0, 0, 0, 0x13, 0x00, 0x60, 0x0B, 0x04, 0x40};
+    std::memcpy(at, s, sizeof s);
+    PutBe32(at + 1, kBank | (kMessageText + static_cast<uint32_t>(id)));
+    fightMsgctrlSetValue(0x10, reinterpret_cast<uintptr_t>(mon));
+    fightFloor_SetAppointPokemonPtr(nullptr, mon);
+    fightSeq_CallWazaSeq(PortXD_GameAddress(kScriptBase + kOffScripts + 0x40 * static_cast<uint32_t>(sSaySlot)));
+    return;
+  }
   fightMsgctrlSetValue(0x10, reinterpret_cast<uintptr_t>(mon));
   fightSeqOpenMsg(kBank | (kMessageText + static_cast<uint32_t>(id)));
   if (ServerWork[7] == 1) {
@@ -711,6 +727,7 @@ void RunBlocks(const std::vector<xb::Block>& blocks, const Run& run, bool noChan
       case xb::BlockKind::Terrain:
         if (b.field >= 1 && b.field <= 4) {
           sTerrain = b.field; sTerrainEnd = sLastTurn + 4;
+          Log("terrain: ", std::to_string(b.field) + " (1 grassy, 2 electric, 3 psychic, 4 misty) until the end of turn " + std::to_string(sTerrainEnd));
           Say(sMsgTerrain[b.field], t);
         }
         break;
@@ -834,7 +851,7 @@ void PrepareBlocks(std::vector<xb::Block>& blocks) {
 
 void Load(const em::LoadResult& result, const std::vector<em::ModFolder>& found, const std::string& gameId, std::vector<std::string>& problems) {
   sAnyUnnerve = sAnyWind = sAnyInfiltrator = false; sChargeIndex.clear(); std::memset(sScripts2, 0, sizeof sScripts2); sCorrode = nullptr;
-  sLoaded = false; sDigest = 0; sDefs = xb::Defs(); sMoves.clear(); sMessages.clear(); sBlockScript.clear(); sFreeScript = 0; sInstalled = false; sRules = nullptr;
+  sLoaded = false; sDigest = 0; sDefs = xb::Defs(); sMoves.clear(); sMessages.clear(); sBlockScript.clear(); sFreeScript = 0; sSaySlot = -1; sInstalled = false; sRules = nullptr;
   std::memset(sAbility, 0, sizeof sAbility);
   sItems.clear();
   std::memset(sScripts, 0, sizeof sScripts);
@@ -1021,6 +1038,7 @@ void EnsureInstalled() {
     it.second = MakeScript(b.kind == xb::BlockKind::Heal || b.kind == xb::BlockKind::Drain, b.messageId);
     if (it.second < 0) Log("no room or the game's script is not as read for a block at line ", std::to_string(b.line));
   }
+  sSaySlot = sFreeScript < kMaxScripts ? sFreeScript++ : -1;
   SetupScripts();
   if (const char* dump = std::getenv("XD_MODBATTLE_DUMP")) {
     for (const char* at = dump; *at != 0;) {
@@ -2138,8 +2156,11 @@ void Appear(void* p) {
   uint16_t n = 0;
   Foes(p, foes, n);
   Run run; run.user = p; run.other = n > 0 ? foes[0] : nullptr;
+  // Messages while a Pokemon comes out go through a battle script (see Say): opened directly, the game drops them.
+  sAppearing = true;
   if (const xb::AbilityDef* a = AbilityOf(p); a != nullptr && !a->switchIn.empty()) RunBlocks(a->switchIn, run);
   if (const xb::AbilityDef* i = ItemFx(p); i != nullptr && !i->switchIn.empty() && Alive(p)) { Log("held item on entry: ", ItemOf(p)->name); RunBlocks(i->switchIn, run); }
+  sAppearing = false;
 }
 
 void SwitchingOut(void* p) {

@@ -243,11 +243,47 @@ static void ScriptHarness() {
   *__hsd_rand_seed_hold = seed0;
 }
 
+extern "C" {
+void* fightOutPokemonGetPokemonPtr(void*);
+uint16_t pokemon_GetHp(void*);
+}
+
+namespace {
+// XD_DAMAGE_LOG=1: one line for each Pokemon a move takes HP from (move, attacker and defender species, HP before and after).
+struct DamageLossLog {
+  bool on = std::getenv("XD_DAMAGE_LOG") != nullptr;
+  void* atk = nullptr;
+  void* def = nullptr;
+  uint16_t move = 0, before = 0;
+  void Begin() {
+    if (!on) return;
+    atk = fightTargetGetPtrAsNowFightType(0x11, 0);
+    def = fightTargetGetPtrAsNowFightType(0x12, 0);
+    move = atk != nullptr ? fightOutPokemon_GetUseWazaDataId(atk) : 0;
+    void* p = def != nullptr ? fightOutPokemonGetPokemonPtr(def) : nullptr;
+    before = p != nullptr ? pokemon_GetHp(p) : 0;
+  }
+  void End(const char* what) {
+    if (!on || def == nullptr) return;
+    void* p = fightOutPokemonGetPokemonPtr(def);
+    std::fprintf(stderr, "[damage] %s: move %u, species %u -> species %u, damage %d, HP %u -> %u\n", what, (unsigned)move,
+                 atk != nullptr ? (unsigned)figthOutPokemonGetPokemonDataId(atk) : 0u, (unsigned)figthOutPokemonGetPokemonDataId(def),
+                 atk != nullptr ? (int)fightWaza_GetDamage(fightOutPokemon_GetFightWazaPtr(atk)) : 0, (unsigned)before,
+                 p != nullptr ? (unsigned)pokemon_GetHp(p) : 0u);
+  }
+};
+DamageLossLog sDamageLog;
+}
+
 extern "C" void WS_DAMAGE_LOSS(void) {
   ScriptHarness();
+  sDamageLog.Begin();
   PortXD_RealWsDamageLoss();
+  sDamageLog.End("hit");
 }
 extern "C" void WS_DAMAGE_LOSS_ONLY(void) {
   ScriptHarness();
+  sDamageLog.Begin();
   PortXD_RealWsDamageLossOnly();
+  sDamageLog.End("hit only");
 }

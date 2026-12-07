@@ -11,6 +11,7 @@
 #include "xd_forms.h"
 #include "xd_move_targets.h"
 #include "pack_match.h"
+#include "../../../engine/mods/json.h"
 
 #include "pack_tables.h"
 #include "data/common_rel.h"
@@ -303,6 +304,16 @@ void Prepare(bool wanted, bool spots, engine::mods::LoadOptions& options, std::v
   std::sort(files.begin(), files.end());
   std::string manifest;
   const bool tutorByMark = ReadText(pack / L"gen4.json", manifest) && xd::pack::TutorBitsByMark(manifest);
+  bool fromUsum = false;
+  {
+    namespace J = engine::mods::json;
+    J::Value m;
+    J::Reader rd(manifest);
+    if (rd.Document(m) && m.kind == J::Value::Kind::Object) {
+      const auto id = m.fields.find("id");
+      fromUsum = id != m.fields.end() && id->second.kind == J::Value::Kind::String && id->second.text == "usum-gen4";
+    }
+  }
   int tutorTurned = 0, tutorSkipped = 0;
   for (const auto& f : files) {
     engine::mods::DataModFile d;
@@ -317,6 +328,12 @@ void Prepare(bool wanted, bool spots, engine::mods::LoadOptions& options, std::v
     if (f.filename() == "01_moves.json") {
       const int n = xd::movetargets::PatchPackMoves(d.text, false);
       if (n > 0) std::fprintf(stderr, "[gen4] move targets: %d field(s) of the pack's moves put right (a pack made before 0.7.5; Make it again to have them in the file)\n", n);
+      if (fromUsum) {
+        if (const int t = xd::movetargets::PatchUsumGen4Targets(d.text); t > 0)
+          std::fprintf(stderr, "[gen4] move targets: %d move(s) of a pack made from Ultra Sun / Ultra Moon get their targets (Tailwind and Lucky Chant "
+                       "your side, Stealth Rock the foes' side, Heal Block both foes...); the pack was made when it wrote none: Make it again to "
+                       "have them in the file\n", t);
+      }
     }
     if (!tutorByMark) tutorTurned += xd::pack::TutorRowsToMarks(d.text, &tutorSkipped);
     GuardMunchlaxFace(d.text);

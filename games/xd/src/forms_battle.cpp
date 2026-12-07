@@ -80,6 +80,11 @@ void PortMenu_PictureRect(float* x, float* y, float* scale);
 void PortInput_SetPadObserver(void (*observer)(const PADStatus* status));
 void* fightOutPokemon_GetMotoFightPokemonPtr(void* fop);
 void* fightPokemon_GetMotoPokemonPtr(void* fp);
+void* fightPokemonGetPokemonPtr(void* fp);
+uint16_t pokemonBiosGetPokemonDataId(void* pokemon);
+uint32_t pokemonBiosGetRnd(void* pokemon);
+uint32_t pokemonBiosGetCatchTrainerRnd(void* pokemon);
+uint8_t fightIsFight(void);
 void fightOutPokemonCreate(void* fop, void* fp, void* seq);
 uint16_t pokemon_GetPhyAtk(void* pokemon);
 uint16_t pokemon_GetPhyDef(void* pokemon);
@@ -141,13 +146,19 @@ void KeepGridClean(void* oldSeq, void* newSeq) {
   }
 }
 
-struct KeptForm { void* record; uint32_t row; };
+// pid, ot: who it is, for the summary (PortXD_SummaryFormPokemon). A switch moves the battle copies around, so no pointer.
+struct KeptForm { void* record; uint32_t row; uint32_t pid; uint32_t ot; };
 KeptForm sKept[24];
 int sKeptCount = 0;
 
 void* RecordOf(void* fop) {
   void* fp = fop != nullptr ? fightOutPokemon_GetMotoFightPokemonPtr(fop) : nullptr;
   return fp != nullptr ? fightPokemon_GetMotoPokemonPtr(fp) : nullptr;
+}
+
+void* BattleCopyOf(void* fop) {
+  void* fp = fop != nullptr ? fightOutPokemon_GetMotoFightPokemonPtr(fop) : nullptr;
+  return fp != nullptr ? fightPokemonGetPokemonPtr(fp) : nullptr;
 }
 
 const xd::forms::Form* FormOfRow(uint32_t row) {
@@ -167,13 +178,14 @@ void NoteKept(void* fop, uint32_t row) {
   void* rec = RecordOf(fop);
   if (rec == nullptr) return;
   const bool keep = StaysForBattle(row);
+  const uint32_t pid = pokemonBiosGetRnd(rec), ot = pokemonBiosGetCatchTrainerRnd(rec);
   for (int i = 0; i < sKeptCount; i++) {
     if (sKept[i].record != rec) continue;
-    if (keep) sKept[i].row = row;
+    if (keep) sKept[i] = {rec, row, pid, ot};
     else sKept[i] = sKept[--sKeptCount];
     return;
   }
-  if (keep && sKeptCount < 24) sKept[sKeptCount++] = {rec, row};
+  if (keep && sKeptCount < 24) sKept[sKeptCount++] = {rec, row, pid, ot};
 }
 
 std::string StatsOf(void* fop) {
@@ -258,6 +270,7 @@ bool ApplyRow(void* fop, const xd::forms::Form& form) {
 }
 
 bool SwapTo(void* fop, const xd::forms::Form& form, uint32_t messageId, bool runAppear = true) {
+  const std::string before = StatsOf(fop);
   if (!ApplyRow(fop, form)) return false;
   void* p = fightOutPokemonGetPokemonPtr(fop);
   void* oldSeq = fightOutPokemon_GetSequencePtr(fop);
@@ -281,8 +294,9 @@ bool SwapTo(void* fop, const xd::forms::Form& form, uint32_t messageId, bool run
   }
   if (messageId != 0) Say(messageId, fop, GSmsgGetGSchar(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(pokemonDB_GetName(static_cast<uint16_t>(form.row))))));
   if (runAppear) fightSeqFightOutPokemonTokuseiCheckAppear(fop);
-  std::fprintf(stderr, "[forms] %s: species row %u -> %u, ability %u (%s)\n", form.key.c_str(), static_cast<unsigned>(form.base), form.row,
-               static_cast<unsigned>(pokemonGetTokuseiDataId(p)), StatsOf(fop).c_str());
+  // The stats are read from the battler's own copy (fightOutPokemonGetPokemonPtr), the same one the damage and speed math use.
+  std::fprintf(stderr, "[forms] %s: species row %u -> %u, ability %u (before: %s; now: %s; Atk/Def/SpA/SpD/Spe)\n", form.key.c_str(),
+               static_cast<unsigned>(form.base), form.row, static_cast<unsigned>(pokemonGetTokuseiDataId(p)), before.c_str(), StatsOf(fop).c_str());
   return true;
 }
 
@@ -321,15 +335,18 @@ extern "C" void PortXD_FormsOutCreate(void* fop, void* fp, void* seq) {
   uint32_t row = 0;
   for (int i = 0; i < sKeptCount; i++) if (sKept[i].record == rec) row = sKept[i].row;
   const xd::forms::Form* form = row != 0 ? FormOfRow(row) : nullptr;
-  if (form == nullptr || xd::forms::SpeciesBaseOf(figthOutPokemonGetPokemonDataId(fop)) != form->base || !ApplyRow(fop, *form)) return;
+  if (form == nullptr || xd::forms::SpeciesBaseOf(figthOutPokemonGetPokemonDataId(fop)) != form->base) return;
+  const std::string before = StatsOf(fop);
+  if (!ApplyRow(fop, *form)) return;
   void* oldSeq = fightOutPokemon_GetSequencePtr(fop);
   void* newSeq = fightOutPokemonCreateSequence(fop, static_cast<uint16_t>(fightFloorGetNowTenkouDataId(nullptr, 1)), -1);
   if (newSeq != nullptr) {
     fightOutPokemon_SetSequencePtr(fop, newSeq);
     if (oldSeq != nullptr) Sequence_Free(oldSeq);
   }
-  std::fprintf(stderr, "[forms] %s stays for the battle: sent out again as species row %u (ability %u, %s, model %s)\n", form->key.c_str(), row,
-               static_cast<unsigned>(fightOutPokemonGetTokuseiDataId(fop)), StatsOf(fop).c_str(), newSeq != nullptr ? "the form's" : "NOT made: the base model");
+  std::fprintf(stderr, "[forms] %s stays for the battle: sent out again as species row %u (ability %u, before: %s; now: %s; model %s)\n", form->key.c_str(), row,
+               static_cast<unsigned>(fightOutPokemonGetTokuseiDataId(fop)), before.c_str(), StatsOf(fop).c_str(),
+               newSeq != nullptr ? "the form's" : "NOT made: the base model");
 }
 
 extern "C" void fightOutPokemonSetHensinStatusAfterLevelUp(void* fop);
@@ -343,6 +360,71 @@ extern "C" void PortXD_FormsHensinLevelUp(void* fop) {
   pokemon_SetHp(p, std::min<uint16_t>(hp, pokemon_GetMaxHp(p)));
   std::fprintf(stderr, "[forms] level-up of a formed battler: species row %u, the form's stats again (%s)\n", static_cast<unsigned>(figthOutPokemonGetPokemonDataId(fop)),
                StatsOf(fop).c_str());
+}
+
+namespace {
+// A switched-out form's values, worked out on a copy of the party's battle copy (see PortXD_SummaryFormPokemon).
+struct ShownForm {
+  void* source = nullptr;
+  uint32_t row = 0;
+  uint8_t was[0xC4] = {};
+  alignas(16) uint8_t bytes[0x100] = {};
+};
+ShownForm sShown[24];
+
+void TellShown(void* pokemon, void* shown, const char* where) {
+  static void* lastPokemon = nullptr;
+  static std::string last;
+  char b[160];
+  std::snprintf(b, sizeof b, "HP %u/%u stats %u/%u/%u/%u/%u", pokemon_GetHp(shown), pokemon_GetMaxHp(shown), pokemon_GetPhyAtk(shown),
+                pokemon_GetPhyDef(shown), pokemon_GetSpeAtk(shown), pokemon_GetSpeDef(shown), pokemon_GetNimbleness(shown));
+  if (pokemon == lastPokemon && last == b) return;
+  lastPokemon = pokemon;
+  last = b;
+  std::fprintf(stderr, "[forms] battle summary: species row %u shows its form row %u (%s) from %s, ability %u; the party copy has %u/%u/%u/%u/%u\n",
+               static_cast<unsigned>(pokemonBiosGetPokemonDataId(pokemon)), static_cast<unsigned>(pokemonBiosGetPokemonDataId(shown)), b, where,
+               static_cast<unsigned>(pokemonGetTokuseiDataId(shown)), pokemon_GetPhyAtk(pokemon), pokemon_GetPhyDef(pokemon), pokemon_GetSpeAtk(pokemon),
+               pokemon_GetSpeDef(pokemon), pokemon_GetNimbleness(pokemon));
+}
+}
+
+// The summary opened in a battle shows the party's battle copy of a Pokemon. A Mega (or another form the port applies in battle)
+// lives in the battler's Transform copy instead, so the summary would show the base form's species, stats and ability.
+// This gives the Pokemon to read those from: the battler's copy while it is out, or a copy with the form's stats once it was
+// switched out (a Mega stays a Mega for the rest of the battle). Any other Pokemon comes back as it is.
+extern "C" void* PortXD_SummaryFormPokemon(void* pokemon) {
+  if (pokemon == nullptr || (sFormedCount == 0 && sKeptCount == 0) || fightIsFight() == 0) return pokemon;
+  const uint32_t base = xd::forms::SpeciesBaseOf(pokemonBiosGetPokemonDataId(pokemon));
+  for (int i = 0; i < sFormedCount; i++) {
+    void* fop = sFormed[i];
+    if (!fightOutPokemonIsUseHensinBuff(fop) || BattleCopyOf(fop) != pokemon) continue;
+    void* live = fightOutPokemonGetPokemonPtr(fop);
+    const xd::forms::Form* f = live != nullptr ? FormOfRow(pokemonBiosGetPokemonDataId(live)) : nullptr;
+    if (f == nullptr || f->base != base) continue;
+    TellShown(pokemon, live, "the battler's copy");
+    return live;
+  }
+  const uint32_t pid = pokemonBiosGetRnd(pokemon), ot = pokemonBiosGetCatchTrainerRnd(pokemon);
+  for (int i = 0; i < sKeptCount; i++) {
+    if (sKept[i].pid != pid || sKept[i].ot != ot) continue;
+    const xd::forms::Form* f = FormOfRow(sKept[i].row);
+    if (f == nullptr || f->base != base) return pokemon;
+    ShownForm& s = sShown[i];
+    if (s.source != pokemon || s.row != f->row || std::memcmp(s.was, pokemon, sizeof s.was) != 0) {
+      s.source = pokemon;
+      s.row = f->row;
+      std::memcpy(s.was, pokemon, sizeof s.was);
+      std::memcpy(s.bytes, pokemon, sizeof s.was);
+      const uint16_t hp = pokemon_GetHp(pokemon), maxHp = pokemon_GetMaxHp(pokemon);
+      pokemonSetStatus(s.bytes, 0, 0x6E, 0, f->row);
+      PortXD_PokemonSetLevelStats(s.bytes, pokemon_GetLevel(s.bytes));
+      pokemon_SetMaxHp(s.bytes, maxHp);
+      pokemon_SetHp(s.bytes, std::min(hp, maxHp));
+    }
+    TellShown(pokemon, s.bytes, "a copy (switched out)");
+    return s.bytes;
+  }
+  return pokemon;
 }
 
 extern "C" void* PortXD_RealActionWaza(void* fop, int32_t a, int32_t kind, int32_t c, void* data, int32_t waza, uint16_t target, int8_t banme, uint8_t autoMake);

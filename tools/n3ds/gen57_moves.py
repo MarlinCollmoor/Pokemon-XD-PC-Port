@@ -240,6 +240,14 @@ def row_json(u, m, mid, name, lang, donor, plan, cache, zmove):
     d = {'copy': donor, 'pp': m.pp, 'zokuseiDataId': q if q is not None else 0, 'iryoku': m.power, 'avg': (0 if (m.power > 0 or m.target in (6, 7, 8, 10, 11, 12)) else 100) if m.accuracy in (0, 101) else m.accuracy,
         
          'pri': m.priority & 0xFF, 'pad37': {0: 0, 1: 1, 2: 2}[m.category], 'rangeId': RANGE.get(m.target, 0)}
+    donor_seq = next((int(x.get('seqId', 0)) for x in cache.values() if str(x.get('_name', '')).upper() == donor.upper()), -1)
+    if m.power > 0 and donor_seq == 0:
+        # The donor's plain hit (effect 0) rolls the accuracy, so accuracy 0 would always miss: Swift's effect (17) is XD's own
+        # "never misses". It also stops after its first target, so rangeId 6 takes Earthquake's effect (147) (usum_data.cpp).
+        if d['avg'] == 0:
+            d['seqId'] = 17
+        elif d['rangeId'] == 6:
+            d['seqId'] = 147
     d.update(flags_of(m))
     chance = m.inflict_percent or m.flinch or max([p for _, _, p in m.stats] + [0])
     d['addFightKoukaAvg'] = chance if chance and m.power > 0 else 0

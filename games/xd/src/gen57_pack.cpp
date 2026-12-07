@@ -611,6 +611,13 @@ void Prepare(bool wanted, bool spots, engine::mods::LoadOptions& options, std::v
     if (f.filename() == "01_moves.json") {
       const int n = xd::movetargets::PatchPackMoves(d.text, true);
       if (n > 0) std::fprintf(stderr, "[gen57] move targets: %d field(s) of the pack's moves put right (a pack made before 0.7.5)\n", n);
+      std::vector<std::string> effects;
+      if (const int e = xd::movetargets::PatchPackEffects(d.text, &effects); e > 0) {
+        std::string list;
+        for (const std::string& m : effects) list += (list.empty() ? "" : ", ") + m;
+        std::fprintf(stderr, "[gen57] move effects: %d move(s) on the plain hit take Swift's (never misses) or Earthquake's (hits everyone "
+                     "next to the user) effect, as the maker gives them now: %s\n", e, list.c_str());
+      }
       ShortMoveTexts(d.text);
       if (const int a = xd::movetargets::PatchPackAnimations(d.text); a > 0)
         std::fprintf(stderr, "[gen57] move animations: %d move(s) play Charm's animation instead of Screech's (a pack made before 0.8.13)\n", a);

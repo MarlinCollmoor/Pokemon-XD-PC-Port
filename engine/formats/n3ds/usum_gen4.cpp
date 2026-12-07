@@ -205,6 +205,24 @@ struct Gen4 {
     return 0;
   }
 
+  // Who a move hits, from the Ultra Sun / Ultra Moon record (byte 0x14) to Battle Revolution's target bits, which the Gen 4
+  // pack builder turns into XD's rangeId. Without them every move was "one chosen target" (Tailwind asked for a foe).
+  static uint32_t target_bits(uint8_t usum_target) {
+    switch (usum_target) {
+    case 1: return 0x200;           // the user or its ally (Acupressure)
+    case 2: return 0x100;           // the ally
+    case 4: return 0x008;           // every Pokemon next to the user (Discharge)
+    case 5: return 0x004;           // both foes
+    case 6: case 12: return 0x020;  // the user's side (Tailwind, Lucky Chant)
+    case 7: return 0x010;           // the user
+    case 8: case 10: return 0x040;  // the whole field (Gravity, Trick Room)
+    case 9: return 0x002;           // a random foe
+    case 11: return 0x080;          // the foes' side (Stealth Rock)
+    case 13: return 0x001;          // whoever hit the user (Metal Burst)
+    default: return 0x000;          // one chosen target
+    }
+  }
+
   Bytes move_row(int m) {
     Bytes u7 = move_record(m);
     Bytes r(24, 0);
@@ -212,6 +230,7 @@ struct Gen4 {
     int eff = m;
     if (m > 354) { const Json* d = jget(T.j, "donor_of").find(name); eff = d ? (int)d->i : 1000 + m; }
     be16(r, 0, (uint32_t)eff);
+    be16(r, 2, target_bits(u7.at(0x14)));
     r[14] = u7[2] == 1 ? 0 : u7[2] == 2 ? 1 : 2;
     r[15] = u7[3];
     const int t = type7to4(u7[0]);

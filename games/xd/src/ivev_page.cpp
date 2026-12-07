@@ -31,6 +31,7 @@ uint8_t pokemonGetSeikakuAsRnd(uint32_t rnd);
 uint32_t pokemonAdjustValueBySeikaku(uint32_t seikaku, uint16_t kind, uint32_t value);
 void GSsndPlayNow(uint32_t id);
 void menuPlaySe(int32_t menuId, int32_t kind);
+void* PortXD_SummaryFormPokemon(void* pokemon);
 }
 
 namespace xd::online {
@@ -129,11 +130,13 @@ void MakeShot(void* p, uint8_t flags, bool editing, uint8_t alpha) {
   s.visible = true;
   s.alpha = alpha;
   const Values v = Read(p);
+  // In a battle a Mega shows its own base stats and stats (forms_battle.cpp); the IVs and EVs are the record's either way.
+  void* shown = PortXD_SummaryFormPokemon(p);
   uint16_t base[kStats], next[kStats];
-  BaseStats(p, base);
+  BaseStats(shown, base);
   s.pending = Pending(p);
   const Values was = s.pending ? Applied(p) : v;
-  if (s.pending) StatsWithNewValues(p, next);
+  if (s.pending) StatsWithNewValues(shown, next);
   s.shadow = pokemonIsDarkPokemon(p) != 0;
   const uint32_t nature = pokemonGetSeikakuAsRnd(pokemonBiosGetRnd(p));
   for (int i = 0; i < kStats; i++) {
@@ -141,7 +144,7 @@ void MakeShot(void* p, uint8_t flags, bool editing, uint8_t alpha) {
     r.base = base[i];
     r.iv = v.iv[i];
     r.ev = v.ev[i];
-    r.stat = static_cast<uint16_t>(pokemonGetStatus(p, 0, static_cast<uint16_t>(0x87 + i), 0));
+    r.stat = static_cast<uint16_t>(pokemonGetStatus(shown, 0, static_cast<uint16_t>(0x87 + i), 0));
     r.next = s.pending ? next[i] : r.stat;
     r.waits = s.pending && (was.iv[i] != v.iv[i] || was.ev[i] != v.ev[i]);
     if (i > 0 && !s.shadow) {

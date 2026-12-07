@@ -1,5 +1,8 @@
 #include "xd_move_targets.h"
 
+#include "../../../engine/mods/json.h"
+
+#include <cctype>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -28,6 +31,22 @@ const Fix kGen4[] = {
 const Fix kGen57[] = {
     {"Sticky Web", "rangeId", 7},
 };
+
+// A Gen 4 pack made from Ultra Sun / Ultra Moon wrote no targets, so every move was "one chosen target" (Tailwind asked for a
+// foe in doubles). These are the values the maker gives now (Dark Void and Toxic Spikes are in kGen4 already); a pack made from
+// Battle Revolution reads its own targets and never gets these.
+const Fix kUsumGen4[] = {
+    {"Roost", "rangeId", 5}, {"Gravity", "rangeId", 5}, {"Healing Wish", "rangeId", 5}, {"Tailwind", "rangeId", 5},
+    {"Acupressure", "rangeId", 5}, {"Metal Burst", "rangeId", 1}, {"Heal Block", "rangeId", 4}, {"Power Trick", "rangeId", 5},
+    {"Lucky Chant", "rangeId", 5}, {"Copycat", "rangeId", 5}, {"Aqua Ring", "rangeId", 5}, {"Magnet Rise", "rangeId", 5},
+    {"Rock Polish", "rangeId", 5}, {"Nasty Plot", "rangeId", 5}, {"Trick Room", "rangeId", 5}, {"Captivate", "rangeId", 4},
+    {"Stealth Rock", "rangeId", 7}, {"Defend Order", "rangeId", 5}, {"Heal Order", "rangeId", 5}, {"Lunar Dance", "rangeId", 5},
+};
+
+// XD's effect numbers (seqId) that PatchPackEffects gives: Swift's skips the accuracy roll, Earthquake's goes on from the first
+// target to the other foe and the ally.
+constexpr int kSeqNeverMisses = 17, kSeqHitsAllNextToUser = 147;
+constexpr int kRangeAllNextToUser = 6;
 
 bool IsSpace(char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; }
 
@@ -117,6 +136,45 @@ int PatchPackMoves(std::string& text, bool gen57) {
     for (const Fix& f : kGen57) changed += SetField(text, f.move, f.field, f.value);
   } else {
     for (const Fix& f : kGen4) changed += SetField(text, f.move, f.field, f.value);
+  }
+  return changed;
+}
+
+int PatchUsumGen4Targets(std::string& text) {
+  int changed = 0;
+  for (const Fix& f : kUsumGen4) changed += SetField(text, f.move, f.field, f.value);
+  return changed;
+}
+
+int PatchPackEffects(std::string& text, std::vector<std::string>* names) {
+  namespace J = engine::mods::json;
+  J::Value root;
+  J::Reader reader(text);
+  if (!reader.Document(root) || root.kind != J::Value::Kind::Object) return 0;
+  const auto add = root.fields.find("add");
+  if (add == root.fields.end() || add->second.kind != J::Value::Kind::Object) return 0;
+  const auto moves = add->second.fields.find("moves");
+  if (moves == add->second.fields.end() || moves->second.kind != J::Value::Kind::Object) return 0;
+  auto number = [](const J::Value& m, const char* field, double otherwise) {
+    const auto it = m.fields.find(field);
+    return it != m.fields.end() && it->second.kind == J::Value::Kind::Number ? it->second.number : otherwise;
+  };
+  int changed = 0;
+  for (const std::string& name : moves->second.order) {
+    const J::Value& m = moves->second.fields.at(name);
+    if (m.kind != J::Value::Kind::Object || m.fields.count("seqId") != 0) continue;
+    // Only the maker's plain-hit donor: XD's effect 0, which rolls the accuracy and hits one target.
+    const auto copy = m.fields.find("copy");
+    if (copy == m.fields.end() || copy->second.kind != J::Value::Kind::String) continue;
+    std::string donor = copy->second.text;
+    for (char& c : donor) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    if (donor != "POUND" || number(m, "iryoku", 0) <= 0) continue;
+    int seq = 0;
+    if (number(m, "avg", 100) == 0) seq = kSeqNeverMisses;
+    else if (number(m, "rangeId", 0) == kRangeAllNextToUser) seq = kSeqHitsAllNextToUser;
+    if (seq == 0 || SetField(text, name, "seqId", seq) == 0) continue;
+    changed++;
+    if (names != nullptr) names->push_back(name);
   }
   return changed;
 }

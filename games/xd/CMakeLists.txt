@@ -510,7 +510,8 @@ foreach (_src ${XD_GAME_SOURCES})
     list(APPEND _defs "menuUseItemSkill=PortXD_RealUseItemSkill") # src/reusable_tms.cpp: a TM can stay in the bag
   endif ()
   if (_src MATCHES "/menuPokemonStatus[.]cpp$")
-    list(APPEND _defs "menuModelLoadPokemon=PortXD_SummaryModelLoad" "menuModelTerm=PortXD_SummaryModelTerm")
+    list(APPEND _defs "menuModelLoadPokemon=PortXD_SummaryModelLoad" "menuModelTerm=PortXD_SummaryModelTerm"
+      "pokemonGetStatus=PortXD_SummaryGetStatus" "pokemonGetTokuseiDataId=PortXD_SummaryGetTokusei") # src/forms_summary.cpp: a Mega in battle shows its own stats
   endif ()
   if (_src MATCHES "/fightSeq/fightSeqWazaseq\\.cpp$")
     list(APPEND _defs "fightOutPokemonGetSoubiItemSoubiDataId=PortXD_Gen4GetSoubi" "fightWaza_GetZokusei=PortXD_Gen4WazaZokusei")

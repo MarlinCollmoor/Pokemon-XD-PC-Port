@@ -1,6 +1,7 @@
 #include "n3ds_data.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -448,6 +449,17 @@ MovesBuilt build_all_moves(Usum& u, const Json& tables, const Json& xd_cache, co
       }
       if (!e.o.empty()) out.battle.set(key, e);
     }
+    auto upper = [](std::string s) {
+      for (char& ch : s) ch = (char)std::toupper((unsigned char)ch);
+      return s;
+    };
+    int64_t donor_seq = -1;
+    for (const auto& kv : xd_cache.o) {
+      if (upper(jget(kv.second, "_name").s) != upper(donor)) continue;
+      const Json* s = kv.second.find("seqId");
+      donor_seq = s ? s->i : 0;
+      break;
+    }
     auto status_kind = [&]() -> std::string {
       bool up = false, down = false;
       for (int k = 0; k < 3; k++) { if (m.stats[k][1] > 0) up = true; if (m.stats[k][1] < 0) down = true; }
@@ -468,6 +480,13 @@ MovesBuilt build_all_moves(Usum& u, const Json& tables, const Json& xd_cache, co
       d.set("pad37", Json(m.category == 0 ? 0 : m.category == 1 ? 1 : 2));
       const Json* rg = range_map.find(std::to_string(m.target));
       d.set("rangeId", Json(rg ? (int)rg->i : 0));
+      if (m.power > 0 && donor_seq == 0) {
+        // On the donor's plain hit (effect 0) XD rolls the accuracy, so accuracy 0 would always miss: Swift's effect (17) is
+        // XD's own "never misses". The plain hit also stops after its first target, so a move that hits everyone next to the
+        // user (rangeId 6) takes Earthquake's effect (147), the one that goes on to the other foe and the ally.
+        if (avg == 0) d.set("seqId", Json(17));
+        else if (rg && rg->i == 6) d.set("seqId", Json(147));
+      }
       const int f = m.flags;
       d.set("dageki", Json((f & 1) ? 1 : 0));
       d.set("mamoru", Json((f & 8) ? 1 : 0));

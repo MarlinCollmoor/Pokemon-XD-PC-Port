@@ -461,6 +461,20 @@ void Prune(const std::set<uint16_t>& caught) {
                    Name(Present(place)).c_str());
     }
   }
+  // Progress: an evolution line (a species with everything it evolves from and into) counts once.
+  std::set<uint16_t> deckLines, missing;
+  for (uint16_t id : sDeck.order) deckLines.insert(LineOf(id));
+  for (uint16_t line : deckLines) {
+    if (owned.lines.count(line) == 0) missing.insert(line);
+  }
+  std::set<uint16_t> onLists;
+  for (int place = 0; place < PlaceCount(); place++) {
+    for (uint16_t id : sState.window[place]) {
+      if (missing.count(LineOf(id)) != 0) onLists.insert(LineOf(id));
+    }
+  }
+  std::fprintf(stderr, "[spots] progress: %zu species caught; %zu of %zu evolution lines still to catch (%zu caught), %zu of them on the spot lists now\n",
+               caught.size(), missing.size(), deckLines.size(), deckLines.size() - missing.size(), onLists.size());
 }
 
 // Before the game's own check: a Pokemon that left (caught or beaten in battle) makes room, a fresh save gets its first

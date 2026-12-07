@@ -270,6 +270,11 @@ def learnset_record(us, dex, values=None):
     return bytes(out)
 
 
+# Who a move hits: Ultra Sun / Ultra Moon's target (byte 0x14 of the record) as Battle Revolution's target bits, which the pack
+# builder turns into XD's rangeId (usum_gen4.cpp target_bits). Without them every move was "one chosen target".
+TARGET_BITS = {1: 0x200, 2: 0x100, 4: 0x008, 5: 0x004, 6: 0x020, 7: 0x010, 8: 0x040, 9: 0x002, 10: 0x040, 11: 0x080, 12: 0x020, 13: 0x001}
+
+
 def move_row(us, m, values, donors, plan_names):
     """24 bytes of Battle Revolution's move table (+0 effect, +14 class, +15 power, +16 type, +17 accuracy, +18 PP, +19 chance,
     +20 priority, +21 flags). The effect number only has to group moves the way the pack builder expects: a Gen 1-3 move is its
@@ -280,6 +285,7 @@ def move_row(us, m, values, donors, plan_names):
     name = us.name('moves', m)
     eff = m if m <= 354 else donors.get(name, 1000 + m)
     r[0:2] = be16(eff)
+    r[2:4] = be16(TARGET_BITS.get(u[0x14], 0))
     r[14] = {1: 0, 2: 1, 0: 2}.get(u[2], 2)
     r[15] = u[3]
     t = type7to4(u[0])

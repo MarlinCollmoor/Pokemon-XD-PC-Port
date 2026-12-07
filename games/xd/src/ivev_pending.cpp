@@ -8,6 +8,13 @@
 // page's change waits. A level-up (battle, Rare Candy, Day Care, purification) raises the level past it: from then on the
 // stats use the values as they are, and the record is dropped at the next save. Hidden Power follows the same rule.
 // The records are kept in the save extension ("ivev", optional) and in save states.
+//
+// The nature works the same way. The game keeps no nature: it is the personality value mod 25. So the page gives the Pokemon
+// another personality value at once (PidWithNature: same gender, same shininess, same Wurmple branch), and the record, found
+// by the new value from then on, keeps the one from before. Until the level-up the game asks for the nature through
+// PortXD_IvEvNature (decomp pokemon.cpp's calls of pokemon_GetSeikaku, games/xd/CMakeLists.txt): the stats and a flavor's
+// liking then still use the nature from before; the summary shows the new one. A copy from before the change still has the old
+// personality value, so no record is found for it and it uses its own nature.
 
 #include "xd_ivev.h"
 
@@ -24,16 +31,20 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <vector>
 
 extern "C" {
 uintptr_t pokemonGetStatus(void* pokemon, uint16_t id, uint16_t kind, uint16_t index);
 void pokemonSetStatus(void* pokemon, uint16_t id, uint16_t kind, uint16_t index, uint32_t value);
 uint32_t pokemonBiosGetRnd(void* pokemon);
+void pokemonBiosSetRnd(void* pokemon, uint32_t rnd);
 uint32_t pokemonBiosGetCatchTrainerRnd(void* pokemon);
 uint32_t pokemonBiosGetPokemonDataId(void* pokemon);
+uint32_t pokemon_GetSeikaku(void* pokemon);
 uint32_t pokemonBiosGetExp(void* pokemon);
 uint32_t pokemonDB_GetGrowDataId(uint16_t species);
+uint8_t pokemonDB_GetSexRatio(uint16_t species);
 uint8_t pokemonGetExpToLevel(uint8_t growDataId, uint32_t exp);
 uintptr_t heroGetStatus(void* hero, uint32_t selector, uint16_t index);
 void* pcboxGetPokemonBoxName(void* pcbox, int8_t box);
@@ -61,6 +72,8 @@ struct Record {
   int16_t ev[kStats] = {};
   uint8_t ivBefore[kStats] = {};   // the values before the page's first change
   uint16_t evBefore[kStats] = {};
+  bool natureChanged = false;      // the page gave it another nature (and so another personality value, pid)
+  uint32_t pidBefore = 0;          // its personality value before that: its nature counts until the level-up
 };
 
 std::mutex sLock;
@@ -83,6 +96,9 @@ bool AllZero(const Record& r) {
   }
   return true;
 }
+
+// The record still holds something back: IV/EV differences or the nature from before.
+bool Holds(const Record& r) { return r.natureChanged || !AllZero(r); }
 
 void Changed() { sAny.store(!sRecords.empty(), std::memory_order_relaxed); }
 
@@ -117,12 +133,54 @@ bool HeldBack(void* p, Record& out) {
   if (CopyFromBefore(p, out)) {
     static int told = 0;
     if (told++ < 8) {
-      std::fprintf(stderr, "[ivev] species %u at %p still has its values from before the change: nothing held back\n",
+      std::fprintf(stderr, "[ivev] species %u at %p still has its IVs and EVs from before the change: they are not held back\n",
                    pokemonBiosGetPokemonDataId(p) & 0xFFFF, p);
     }
-    return false;
+    for (int i = 0; i < kStats; i++) out.iv[i] = 0, out.ev[i] = 0;
   }
-  return true;
+  return Holds(out);
+}
+
+// The game's shiny check (decomp pokemon.cpp _pokemonCheckRare) compares trainer halves ^ upper half ^ lower half with 8, or
+// with 0x147 when XG is on (XG(8, 0x147)). 0: shiny either way, 1: shiny only with XG, 2: not shiny.
+constexpr uint32_t kShinyLimits[2] = {8, 0x147};
+uint32_t ShinyXor(uint32_t ot, uint32_t pid) { return (ot >> 16) ^ (ot & 0xFFFF) ^ (pid >> 16) ^ (pid & 0xFFFF); }
+int ShinyClass(uint32_t x) { return x < kShinyLimits[0] ? 0 : x < kShinyLimits[1] ? 1 : 2; }
+
+// A personality value with this nature that keeps everything else the value decides: the gender (the species' ratio against
+// the lowest byte, decomp pokemon.cpp _pokemonGetSexSub), whether the Pokemon is shiny (with XG on and off, ShinyClass) and
+// Wurmple's branch (the upper half mod 10 below 5 or not, decomp pokemonEvolution.cpp). The lowest byte is kept if it can be
+// (always, unless shiny), then the second byte changes, then the lowest byte within the same gender. The same value and
+// nature always give the same result. Returns pid itself when there is none.
+uint32_t PidWithNature(uint32_t pid, uint32_t ot, uint8_t sexRatio, int nature) {
+  const int shiny = ShinyClass(ShinyXor(ot, pid));
+  const uint32_t hi0 = pid >> 16, mid0 = (pid >> 8) & 0xFF, low0 = pid & 0xFF;
+  const uint32_t a = (ot >> 16) ^ (ot & 0xFFFF);
+  const bool silcoon = hi0 % 10 < 5;
+  for (uint32_t e = 0; e < 0x100; e++) {
+    const uint32_t low = (low0 + e) & 0xFF;
+    if ((sexRatio > low) != (sexRatio > low0)) continue;
+    for (uint32_t d = 0; d < 0x100; d++) {
+      const uint32_t lo = (((mid0 + d) & 0xFF) << 8) | low;
+      if (shiny < 2) {
+        // Shiny: the upper half is a ^ lo ^ x, with x in the same band as before.
+        for (uint32_t x = shiny == 0 ? 0 : kShinyLimits[0]; x < kShinyLimits[shiny]; x++) {
+          const uint32_t hi = (a ^ lo ^ x) & 0xFFFF;
+          const uint32_t c = (hi << 16) | lo;
+          if (c % kNatures == static_cast<uint32_t>(nature) && (hi % 10 < 5) == silcoon) return c;
+        }
+        continue;
+      }
+      for (uint32_t s = 0; s < 0x10000; s++) {
+        const uint32_t hi = (hi0 + s) & 0xFFFF;
+        const uint32_t c = (hi << 16) | lo;
+        if (c % kNatures != static_cast<uint32_t>(nature) || (hi % 10 < 5) != silcoon) continue;
+        if (ShinyClass(ShinyXor(ot, c)) != 2) continue;
+        return c;
+      }
+    }
+  }
+  return pid;
 }
 
 int Clamp(int v, int lo, int hi) { return std::max(lo, std::min(hi, v)); }
@@ -173,7 +231,12 @@ void PutU32(std::vector<uint8_t>& o, uint32_t v) {
 }
 uint32_t GetU32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
 
-constexpr size_t kRecordBytes = 4 + 4 + 1 + kStats + kStats * 2 + kStats + kStats * 2;
+// Version 1: IVs and EVs. Version 2 adds the nature (a flag byte and the personality value from before).
+constexpr uint16_t kVersion = 2;
+constexpr size_t kRecordBytesV1 = 4 + 4 + 1 + kStats + kStats * 2 + kStats + kStats * 2;
+constexpr size_t kRecordBytesV2 = kRecordBytesV1 + 1 + 4;
+
+size_t RecordBytes(uint16_t version) { return version == 1 ? kRecordBytesV1 : kRecordBytesV2; }
 
 std::vector<uint8_t> Encode(const std::vector<Record>& records) {
   std::vector<uint8_t> o;
@@ -193,18 +256,21 @@ std::vector<uint8_t> Encode(const std::vector<Record>& records) {
       o.push_back(static_cast<uint8_t>(r.evBefore[i] & 0xFF));
       o.push_back(static_cast<uint8_t>(r.evBefore[i] >> 8));
     }
+    o.push_back(r.natureChanged ? 1 : 0);
+    PutU32(o, r.pidBefore);
   }
   return o;
 }
 
-bool Decode(const uint8_t* data, size_t size, std::vector<Record>& out) {
+bool Decode(const uint8_t* data, size_t size, uint16_t version, std::vector<Record>& out) {
   out.clear();
   if (size == 0) return true;
-  if (data == nullptr || size < 4) return false;
+  if (data == nullptr || size < 4 || version < 1 || version > kVersion) return false;
   const uint32_t n = GetU32(data);
-  if (n > kMaxRecords || size != 4 + static_cast<size_t>(n) * kRecordBytes) return false;
+  const size_t bytes = RecordBytes(version);
+  if (n > kMaxRecords || size != 4 + static_cast<size_t>(n) * bytes) return false;
   const uint8_t* p = data + 4;
-  for (uint32_t k = 0; k < n; k++, p += kRecordBytes) {
+  for (uint32_t k = 0; k < n; k++, p += bytes) {
     Record r;
     r.pid = GetU32(p);
     r.ot = GetU32(p + 4);
@@ -213,6 +279,10 @@ bool Decode(const uint8_t* data, size_t size, std::vector<Record>& out) {
     for (int i = 0; i < kStats; i++) r.ev[i] = static_cast<int16_t>(p[15 + 2 * i] | p[16 + 2 * i] << 8);
     for (int i = 0; i < kStats; i++) r.ivBefore[i] = p[27 + i];
     for (int i = 0; i < kStats; i++) r.evBefore[i] = static_cast<uint16_t>(p[33 + 2 * i] | p[34 + 2 * i] << 8);
+    if (version >= 2) {
+      r.natureChanged = p[kRecordBytesV1] != 0;
+      r.pidBefore = GetU32(p + kRecordBytesV1 + 1);
+    }
     out.push_back(r);
   }
   return true;
@@ -225,13 +295,12 @@ std::vector<uint8_t> SaveSection() {
 }
 
 bool LoadSection(const uint8_t* data, size_t size, uint16_t version) {
-  if (version != 1) return false;
   std::vector<Record> records;
-  if (!Decode(data, size, records)) return false;
+  if (!Decode(data, size, version, records)) return false;
   std::lock_guard<std::mutex> l(sLock);
   sRecords = std::move(records);
   Changed();
-  std::fprintf(stderr, "[ivev] save read: %zu Pokemon with IV/EV changes that wait for their next level-up\n", sRecords.size());
+  std::fprintf(stderr, "[ivev] save read: %zu Pokemon with IV/EV or nature changes that wait for their next level-up\n", sRecords.size());
   return true;
 }
 
@@ -251,7 +320,7 @@ const xd::savestate::BytesFeature sStateFeature(
       const std::vector<uint8_t> b = in.vec<uint8_t>();
       if (!in.ok()) return false;
       std::vector<Record> records;
-      if (!Decode(b.data(), b.size(), records)) return false;
+      if (!Decode(b.data(), b.size(), kVersion, records)) return false;
       std::lock_guard<std::mutex> l(sLock);
       sRecords = std::move(records);
       Changed();
@@ -299,7 +368,62 @@ Values Applied(void* p) {
 
 bool Pending(void* p) {
   Record r;
-  return HeldBack(p, r) && !AllZero(r);
+  return HeldBack(p, r);
+}
+
+int HeldNature(void* p) {
+  Record r;
+  if (!HeldBack(p, r) || !r.natureChanged) return -1;
+  return static_cast<int>(r.pidBefore % kNatures);
+}
+
+int Nature(void* p) { return Valid(p) ? static_cast<int>(pokemonBiosGetRnd(p) % kNatures) : 0; }
+
+bool SetNature(void* p, int nature) {
+  if (!Valid(p) || nature < 0 || nature >= kNatures) return false;
+  const uint32_t pid = pokemonBiosGetRnd(p), ot = pokemonBiosGetCatchTrainerRnd(p);
+  if (static_cast<int>(pid % kNatures) == nature) return false;
+  const int level = ExpLevel(p);
+  std::lock_guard<std::mutex> l(sLock);
+  Record* r = FindLocked(pid, ot);
+  if (r != nullptr && level > r->level) {
+    *r = Record();  // grown since: what it held back counts already
+    r->pid = pid;
+    r->ot = ot;
+    r->level = static_cast<uint8_t>(level);
+  }
+  // From the value it had before the first change, so each nature always gives the same value, and the first nature its own.
+  const uint32_t first = r != nullptr && r->natureChanged ? r->pidBefore : pid;
+  const uint8_t ratio = pokemonDB_GetSexRatio(static_cast<uint16_t>(pokemonBiosGetPokemonDataId(p)));
+  const uint32_t next = static_cast<int>(first % kNatures) == nature ? first : PidWithNature(first, ot, ratio, nature);
+  if (next == pid || static_cast<int>(next % kNatures) != nature) {
+    std::fprintf(stderr, "[ivev] species %u: no personality value for nature %d keeps its gender and shininess\n",
+                 pokemonBiosGetPokemonDataId(p) & 0xFFFF, nature);
+    return false;
+  }
+  if (r == nullptr) {
+    Record n;
+    n.pid = pid;
+    n.ot = ot;
+    n.level = static_cast<uint8_t>(level);
+    sRecords.push_back(n);
+    r = &sRecords.back();
+  }
+  if (!r->natureChanged) {
+    r->natureChanged = true;
+    r->pidBefore = pid;
+  }
+  pokemonBiosSetRnd(p, next);
+  r->pid = next;
+  if (next == r->pidBefore) {
+    r->natureChanged = false;
+    r->pidBefore = 0;
+  }
+  std::fprintf(stderr, "[ivev] species %u: nature %u -> %d, personality value %08X -> %08X (%s)\n", pokemonBiosGetPokemonDataId(p) & 0xFFFF,
+               pid % kNatures, nature, pid, next, r->natureChanged ? ("waits for level " + std::to_string(level + 1)).c_str() : "back to its own");
+  if (!Holds(*r)) sRecords.erase(sRecords.begin() + (r - sRecords.data()));
+  Changed();
+  return true;
 }
 
 void Set(void* p, int stat, bool ev, int value) {
@@ -336,7 +460,7 @@ void Set(void* p, int stat, bool ev, int value) {
   }
   std::fprintf(stderr, "[ivev] species %u: %s %d %d -> %d (waits for level %d; %+d held back)\n", pokemonBiosGetPokemonDataId(p) & 0xFFFF,
                ev ? "EV" : "IV", stat, old, value, level + 1, ev ? r->ev[stat] : r->iv[stat]);
-  if (AllZero(*r)) sRecords.erase(sRecords.begin() + (r - sRecords.data()));
+  if (!Holds(*r)) sRecords.erase(sRecords.begin() + (r - sRecords.data()));
   Changed();
 }
 
@@ -348,11 +472,13 @@ void Revert(void* p) {
     pokemonSetStatus(p, 0, static_cast<uint16_t>(kIvKind + i), 0, now.iv[i]);
     pokemonSetStatus(p, 0, static_cast<uint16_t>(kEvKind + i), 0, now.ev[i]);
   }
+  if (r.natureChanged) pokemonBiosSetRnd(p, r.pidBefore);
   std::lock_guard<std::mutex> l(sLock);
   sRecords.erase(std::remove_if(sRecords.begin(), sRecords.end(), [&](const Record& x) { return x.pid == r.pid && x.ot == r.ot; }),
                  sRecords.end());
   Changed();
-  std::fprintf(stderr, "[ivev] species %u: the waiting IV/EV changes were undone\n", pokemonBiosGetPokemonDataId(p) & 0xFFFF);
+  std::fprintf(stderr, "[ivev] species %u: the waiting changes were undone%s\n", pokemonBiosGetPokemonDataId(p) & 0xFFFF,
+               r.natureChanged ? " (nature and personality value too)" : "");
 }
 
 bool StatsWithNewValues(void* p, uint16_t out[kStats]) {
@@ -386,7 +512,7 @@ bool GenRulesOn() { return PageOn(); }
 void RegisterSaveExt() {
   xd::saveext::Handler h;
   h.name = "ivev";
-  h.version = 1;
+  h.version = kVersion;
   h.required = false;
   h.save = SaveSection;
   h.load = LoadSection;
@@ -415,6 +541,22 @@ void PortXD_IvEvStatValues(void* pokemon, uint16_t rndKind, uint16_t* rnd, uint1
   }
   *rnd = static_cast<uint16_t>(Clamp(static_cast<int>(*rnd) - r.iv[i], 0, kMaxIv));
   *effort = static_cast<uint16_t>(Clamp(static_cast<int>(*effort) - r.ev[i], 0, 255));
+}
+
+// Decomp pokemon.cpp's calls of pokemon_GetSeikaku (games/xd/CMakeLists.txt): the stats (_pokemonGetLevelOneStatus), a
+// flavor's liking and a Shadow Pokemon's heart gauge use the nature from before the page's change until the next level-up.
+uint32_t PortXD_IvEvNature(void* pokemon) {
+  using namespace xd::ivev;
+  const uint32_t now = pokemon_GetSeikaku(pokemon);
+  const int held = HeldNature(pokemon);
+  if (held < 0) return now;
+  static int told = 0;
+  if (told < 24) {
+    told++;
+    std::fprintf(stderr, "[ivev] species %u: nature %d held back (it has %u from the next level-up on)\n",
+                 pokemonBiosGetPokemonDataId(pokemon) & 0xFFFF, held, now);
+  }
+  return static_cast<uint32_t>(held);
 }
 
 // Decomp pokemon.cpp, pokemonGetMezamerupower: Hidden Power's type and power from the IVs (HP, Atk, Def, SpA, SpD, Spe).

@@ -10893,8 +10893,8 @@
 = IV/EV editor
 > DV/FP-Editor
 
-= Change IVs and EVs on the summary's IV/EV page. They count from the next level-up on.
-> DVs und FP auf der DV/FP-Seite der Übersicht ändern. Sie zählen ab dem nächsten Level-Aufstieg.
+= Change IVs, EVs and the nature on the summary's IV/EV page. They count from the next level-up on.
+> DVs, FP und Wesen auf der DV/FP-Seite der Übersicht ändern. Sie zählen ab dem nächsten Level-Aufstieg.
 
 = Turn on the cheat "IV/EV editor" to change these values.
 > Schalten Sie den Cheat „DV/FP-Editor“ ein, um diese Werte zu ändern.
@@ -10931,6 +10931,12 @@
 
 = A: change values
 > A: Werte ändern
+
+= Left/Right: nature   START: undo   B: done
+> Links/Rechts: Wesen   START: zurück   B: fertig
+
+= A lost POKéMON's nature can't be changed.
+> Das Wesen eines verlorenen POKéMON kann nicht geändert werden.
 
 = IV/EV
 > DV/FP

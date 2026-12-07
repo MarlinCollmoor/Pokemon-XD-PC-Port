@@ -763,6 +763,8 @@ void SetActive(const std::vector<std::string>& ids, const char* why) {
 }
 
 bool Active(const char* id) { return std::find(sActive.begin(), sActive.end(), id) != sActive.end(); }
+
+bool LostPokemon(void* pokemon) { return IsLost(pokemon); }
 bool AnyActive() { return !sActive.empty(); }
 std::string ActiveIds() {
   std::vector<std::string> ids = sActive;

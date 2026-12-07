@@ -28,6 +28,8 @@ bool RefusePress(const void* activeWindow, unsigned newButtons, std::string& mes
 void PurifyChamberOpen(void* state);
 void PurifyChamberClosed();
 std::string DevMarkLost(unsigned species);
+// The Pokemon is on the lost list (found by its personality value and trainer).
+bool LostPokemon(void* pokemon);
 
 void Frame();
 

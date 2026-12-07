@@ -636,6 +636,7 @@ foreach (_src ${XD_GAME_SOURCES})
     list(APPEND _defs "pokemonCreateRndFit=PortXD_RealCreateRndFit")
     list(APPEND _defs "pokemonGetTokuseiDataId=PortXD_RealPokemonTokusei")
     list(APPEND _defs "pokemonDoItemSoubi=PortXD_RealDoItemSoubi")
+    list(APPEND _defs "pokemon_GetSeikaku=PortXD_IvEvNature") # src/ivev_pending.cpp: a changed nature counts from the next level-up
   elseif (_src MATCHES "/fight/fightTrainer\\.cpp$")
     list(APPEND _defs "pokemonCreateRndFit=PortXD_FitMaybeShadow")
   elseif (_src MATCHES "/hero/heroMemberFunctions\\.cpp$")

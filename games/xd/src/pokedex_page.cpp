@@ -1,6 +1,7 @@
 #include "xd_test_run.h"
 #include "xd_pokedex.h"
 
+#include "xd_ivev.h"
 #include "xd_ui.h"
 #include "xd_pc_trade.h"
 #include "ui_kit2.h"
@@ -545,36 +546,7 @@ const std::vector<PortXD_Owned>& OwnedNow(uint16_t species) {
   return list;
 }
 
-std::string NatureName(int n) {
-  switch (n) {
-  case 0: return Tr("Hardy");
-  case 1: return Tr("Lonely");
-  case 2: return Tr("Brave");
-  case 3: return Tr("Adamant");
-  case 4: return Tr("Naughty");
-  case 5: return Tr("Bold");
-  case 6: return Tr("Docile");
-  case 7: return Tr("Relaxed");
-  case 8: return Tr("Impish");
-  case 9: return Tr("Lax");
-  case 10: return Tr("Timid");
-  case 11: return Tr("Hasty");
-  case 12: return Tr("Serious");
-  case 13: return Tr("Jolly");
-  case 14: return Tr("Naive");
-  case 15: return Tr("Modest");
-  case 16: return Tr("Mild");
-  case 17: return Tr("Quiet");
-  case 18: return Tr("Bashful");
-  case 19: return Tr("Rash");
-  case 20: return Tr("Calm");
-  case 21: return Tr("Gentle");
-  case 22: return Tr("Sassy");
-  case 23: return Tr("Careful");
-  case 24: return Tr("Quirky");
-  default: return std::string();
-  }
-}
+std::string NatureName(int n) { return xd::ivev::NatureName(n); }
 int NatureStat(int nature, bool up) {
   const int map[5] = {1, 2, 5, 3, 4};
   const int u = nature / 5, d = nature % 5;

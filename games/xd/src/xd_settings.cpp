@@ -244,9 +244,10 @@ static void RegisterCheats(es::Registry& registry) {
                    .ForGames({kGameId})
                    .Implemented());
   registry.Add(D::Bool("cheats.ivev_editor", C::System, "Cheat: IV/EV editor",
-                       "The IV/EV page of a Pokemon's summary can change its IVs and EVs (from the party menu or the PC; not in "
-                       "battle, not for Shadow Pokemon or at level 100). The rules of the newest games hold: IVs 0-31, at most 252 "
-                       "EVs in one stat and 510 in all. Changed values count for the stats from the Pokemon's next level-up on.",
+                       "The IV/EV page of a Pokemon's summary can change its IVs, EVs and nature (from the party menu or the PC; "
+                       "not in battle, not for Shadow Pokemon or at level 100). The rules of the newest games hold: IVs 0-31, at "
+                       "most 252 EVs in one stat and 510 in all. A new nature keeps the Pokemon's gender and shininess. Changed "
+                       "values count for the stats from the Pokemon's next level-up on.",
                        false, false)
                    .ForGames({kGameId})
                    .Implemented());

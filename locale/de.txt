@@ -6633,6 +6633,9 @@
 = MEGA STONES
 > MEGA-STEINE
 
+= HELD ITEMS
+> TRAGE-ITEMS
+
 = MEMORIES & PLATES
 > ERINNERUNGEN & TAFELN
 
@@ -10529,6 +10532,27 @@
 
 = {name} was caught in a sticky web!
 > {name} hat sich im Klebenetz verfangen!
+
+= {name} lost some of its HP!
+> {name} hat KP verloren!
+
+= {name}'s WEAKNESS POLICY activated!
+> {name}s SCHWÄCHENSCHUTZ wirkt!
+
+= {name} was hurt by the ROCKY HELMET!
+> {name} wurde vom BEULENHELM verletzt!
+
+= {name} restored a little HP using its BLACK SLUDGE!
+> {name} erhielt durch seinen GIFTSCHLEIM etwas KP zurück!
+
+= {name} was hurt by its BLACK SLUDGE!
+> {name} wurde von seinem GIFTSCHLEIM verletzt!
+
+= {name} floats in the air with its AIR BALLOON!
+> {name} schwebt dank seines LUFTBALLONS!
+
+= {name}'s AIR BALLOON popped!
+> Der LUFTBALLON von {name} ist geplatzt!
 
 = {name} is not affected!
 > {name} ist nicht betroffen!

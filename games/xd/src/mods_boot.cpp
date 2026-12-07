@@ -28,6 +28,7 @@
 #include "xd_mod_battle.h"
 #include "xd_mod_assets.h"
 #include "xd_hard_mode.h"
+#include "xd_held_items.h"
 #include "xd_orre_master.h"
 
 #include <mods.h>
@@ -723,6 +724,7 @@ extern "C" bool PortXD_LoadMods(void) {
   xd::rulegen::PrepareNumbers(xd::gen4::Loaded() ? xd::pt::BootRuleGen() : 3, gen4Files);
   xd::rulegen::PrepareLearnsets(xd::gen4::Loaded() ? xd::pt::BootLearnsetGen() : 3, gen4Files);
   xd::hard::ReadSettings("start");
+  xd::helditems::Prepare();
   xd::orre::Prepare();
   {
     std::string layers = "base disc";
@@ -738,12 +740,13 @@ extern "C" bool PortXD_LoadMods(void) {
     if (xd::rulegen::LearnsetsLoaded() >= 4) layers += " > Level-up moves (Gen " + std::to_string(xd::rulegen::LearnsetsLoaded()) + ")";
     if (!randomizerCode.empty()) layers += " > Randomizer " + randomizerCode;
     layers += xd::hard::LayerText();
+    if (xd::helditems::WantsData()) layers += " > Modern held items";
     if (xd::orre::WantsData()) layers += " > Orre Colosseum Master rank";
     std::fprintf(stderr, "[mods] built-in layers: %s (user mods are applied before them; conflicts are reported only for user mods)\n",
                  layers.c_str());
   }
   if (!randomizerCode.empty() || !gen4Files.empty() || !moreShadowsText.empty() || !editorShadows.empty() || xd::hard::WantsData() ||
-      xd::orre::WantsData()) {
+      xd::helditems::WantsData() || xd::orre::WantsData()) {
     options.generateData = [randomizerCode, gen4Files, moreShadowsText, editorShadows](const em::DataCatalog& catalog, const em::EntryReader& read,
                                                        std::vector<em::DataModFile>& out, std::string& error) {
       namespace xr = xd::randomizer;
@@ -779,6 +782,7 @@ extern "C" bool PortXD_LoadMods(void) {
       }
       if (randomizerCode.empty()) {
         if (!MakeLater(catalog, read, moreShadowsText, nullptr, editorShadows, out, error)) return false;
+        if (!xd::helditems::Generate(catalog, out, error)) return false;
         if (!xd::orre::Generate(catalog, out, error)) return false;
         return xd::hard::Generate(catalog, read, gen4Files, false, out, error);
       }
@@ -865,6 +869,7 @@ extern "C" bool PortXD_LoadMods(void) {
                    (folder / "spoiler.txt").wstring().c_str());
       xd::pt::RandomizerMade(madeCode);
       if (!MakeLater(catalog, read, moreShadowsText, &r, editorShadows, out, error)) return false;
+      if (!xd::helditems::Generate(catalog, out, error)) return false;
       if (!xd::orre::Generate(catalog, out, error)) return false;
       return xd::hard::Generate(catalog, read, gen4Files, true, out, error);
     };

@@ -1,3 +1,4 @@
+#include "xd_mod_battle.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -275,15 +276,20 @@ struct DamageLossLog {
 DamageLossLog sDamageLog;
 }
 
+// Focus Sash (held_items, mod_battle.cpp) is armed before the game's damage step and noted after it.
 extern "C" void WS_DAMAGE_LOSS(void) {
   ScriptHarness();
   sDamageLog.Begin();
+  xd::modbattle::BeforeDamageLoss();
   PortXD_RealWsDamageLoss();
+  xd::modbattle::AfterDamageLoss();
   sDamageLog.End("hit");
 }
 extern "C" void WS_DAMAGE_LOSS_ONLY(void) {
   ScriptHarness();
   sDamageLog.Begin();
+  xd::modbattle::BeforeDamageLoss();
   PortXD_RealWsDamageLossOnly();
+  xd::modbattle::AfterDamageLoss();
   sDamageLog.End("hit only");
 }

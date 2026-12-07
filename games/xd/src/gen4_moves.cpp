@@ -256,6 +256,11 @@ int32_t fightSeqWazaDamageCalc(void* attacker, void* defender, void* attackSide,
 uint16_t PortXD_Gen4TypeJoutai(uint16_t wazaType, uint16_t defenderType) {
   uint16_t r = zokuseiGetWazaJoutai(wazaType, defenderType);
   if (xd::modbattle::Active()) r = xd::modbattle::MoveTypeAnswer(wazaType, defenderType, r);
+  // Air Balloon (held_items): Ground moves don't reach the holder, unless Gravity pulls it down.
+  if (wazaType == 4 && xd::modbattle::Active()) {
+    void* defender = fightTargetGetPtrAsNowFightType(0x12, 0);
+    if (defender != nullptr && !(Gen4On() && GravityActive()) && xd::modbattle::Floats(defender)) return 0x43;
+  }
   if (Gen4On() && (wazaType == 4 || wazaType == 17)) {
     void* defender = fightTargetGetPtrAsNowFightType(0x12, 0);
     if (defender != nullptr) {
@@ -1456,6 +1461,8 @@ void PortXD_Gen4Kaifuku(void) {
   }
   WS_KAIFUKU();
 }
+
+uint32_t PortXD_Gen4EmbargoOn(void* fop) { return Gen4On() && fop != nullptr && EmbargoActive(fop) ? 1u : 0u; }
 
 uint32_t PortXD_Gen4SoubiKind(void* fop) {
   if (Gen4On() && fop != nullptr && EmbargoActive(fop)) return 0;

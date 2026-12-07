@@ -1,3 +1,4 @@
+#include "xd_held_items.h"
 #include "xd_forms.h"
 #include "xd_gen57.h"
 #include "xd_gen4.h"
@@ -80,7 +81,7 @@ static void ShopTablesLinked() {
   const size_t kOwnCount = xg ? 21 : 18;
   std::vector<uint16_t> own, gen4goods;
   for (const uint16_t* p = shopGoods + old; *p != 0 && (own.size() + gen4goods.size()) < 140; p++) (own.size() < kOwnCount ? own : gen4goods).push_back(*p);
-  std::vector<uint16_t> evo, stonesPage, memories;
+  std::vector<uint16_t> evo, stonesPage, memories, held;
   {
     std::vector<uint16_t> machines;
     for (uint16_t g : gen4goods) {
@@ -91,7 +92,7 @@ static void ShopTablesLinked() {
     gen4goods.swap(machines);
   }
   auto has = [&](uint32_t item) {
-    for (const auto* l : {&own, &gen4goods, &evo, &stonesPage, &memories}) for (uint16_t g : *l) if (g == item) return true;
+    for (const auto* l : {&own, &gen4goods, &evo, &held, &stonesPage, &memories}) for (uint16_t g : *l) if (g == item) return true;
     return false;
   };
   auto add = [&](std::vector<uint16_t>& l, uint32_t item) { if (item != 0 && !has(item) && l.size() < 60) l.push_back(static_cast<uint16_t>(item)); };
@@ -101,6 +102,8 @@ static void ShopTablesLinked() {
     const uint32_t prism = xd::gen57::PrismScaleItem();
     if (prism != 0 && xd::rulegen::AtLeast(5)) add(evo, prism);
   }
+  // The modern held items (held_items.cpp): a page of their own.
+  for (uint16_t g : xd::helditems::ShopItems()) add(held, g);
   const uint32_t charm = xd::forms::Loaded() ? xd::forms::CharmItem() : 0;
   add(evo, charm);
   const uint32_t patch = xd::forms::Loaded() ? xd::forms::PatchItem() : 0;
@@ -124,11 +127,11 @@ static void ShopTablesLinked() {
       if (caught.count(static_cast<uint16_t>(f.base)) != 0) { stonesPage.push_back(static_cast<uint16_t>(f.stone)); stones++; }
     }
   }
-  const size_t extras = gen4goods.size() + evo.size() + stonesPage.size() + memories.size();
+  const size_t extras = gen4goods.size() + evo.size() + held.size() + stonesPage.size() + memories.size();
   std::fprintf(stderr, "[forms] prize shop: %zu goods (charm %u, %zu Mega Stones, %zu Plates)\n", own.size() + extras, charm, stones, plates);
   if (extras == 0) return;
   struct Src { uint32_t msg; const std::vector<uint16_t>* list; };
-  const Src srcs[5] = {{kPageMsg + 0, &own}, {kPageMsg + 4, &gen4goods}, {kPageMsg + 1, &evo}, {kPageMsg + 2, &stonesPage}, {kPageMsg + 3, &memories}};
+  const Src srcs[6] = {{kPageMsg + 0, &own}, {kPageMsg + 4, &gen4goods}, {kPageMsg + 1, &evo}, {kPageMsg + 7, &held}, {kPageMsg + 2, &stonesPage}, {kPageMsg + 3, &memories}};
   uint32_t row = start;
   const uint32_t limit = start + xd::forms::ShopSpareRows();
   for (const Src& sr : srcs) {

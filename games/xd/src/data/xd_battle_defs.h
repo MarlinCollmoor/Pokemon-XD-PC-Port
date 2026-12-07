@@ -33,6 +33,7 @@ enum class Cond : uint8_t {
   SlowerThanTarget,
   TargetFainted,
   TargetFirstTurn,
+  SuperEffectiveOnUser,
 };
 struct Condition {
   Cond kind = Cond::FullHp;
@@ -174,6 +175,19 @@ struct AbilityDef {
   int line = 0;
 };
 
+// A held item's battle effects (the "held_items" part): the same keys as an ability, read for the Pokemon holding the
+// item, plus a few only an item has.
+struct ItemDef {
+  std::string name;
+  int item = 0;
+  AbilityDef fx;
+  int choiceStat = 0;      // "choice": the item keeps Choice Band's move lock (its row copies Choice Band); its boost is this stat (1 atk, 3 spe, 4 spa)
+  bool focusSash = false;  // "focus_sash": at full HP a hit that would knock it out leaves 1 HP; then the item is used up
+  bool airBalloon = false; // "air_balloon": Ground moves miss the holder; any damaging hit pops it
+  std::string mod;
+  int line = 0;
+};
+
 struct RuleSet {
   std::string name;
   int levelCap = 0;
@@ -188,6 +202,7 @@ struct RuleSet {
 struct Defs {
   std::vector<MoveDef> moves;
   std::vector<AbilityDef> abilities;
+  std::vector<ItemDef> items;
   std::vector<RuleSet> ruleSets;
   std::vector<std::string> fieldNames;
   std::map<int, int> hiddenNat, hiddenRow;

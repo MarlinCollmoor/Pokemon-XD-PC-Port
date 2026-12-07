@@ -543,6 +543,7 @@ void AppendTexts(std::vector<std::pair<uint32_t, std::string>>& texts) {
     texts.emplace_back((0x7D0u << 20) | 0xBF32, engine::i18n::Tr("MEGA STONES"));
     texts.emplace_back((0x7D0u << 20) | 0xBF33, engine::i18n::Tr("MEMORIES & PLATES"));
     texts.emplace_back((0x7D0u << 20) | 0xBF34, engine::i18n::Tr("GEN 4 TMs"));
+    texts.emplace_back((0x7D0u << 20) | 0xBF37, engine::i18n::Tr("HELD ITEMS"));
     texts.emplace_back((0x7D0u << 20) | 0xBF35, "< L");
     texts.emplace_back((0x7D0u << 20) | 0xBF36, "R >");
   }

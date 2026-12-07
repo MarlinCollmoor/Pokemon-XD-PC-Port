@@ -43,6 +43,7 @@ class DamageGuard {
 
  private:
   bool on_ = false;
+  bool counted_ = false;
   void* atk_ = nullptr;
   void* def_ = nullptr;
   uint8_t saved_[3] = {};
@@ -53,6 +54,10 @@ uint16_t SpeDefRead(void* pokemon);
 bool AbsorbHit(void* attacker, void* defender, uint16_t waza, uint8_t* result);
 void NoteDamage(void* attacker, void* defender, int32_t dealt);
 void HitAfter(void* attacker, void* defender);
+// Held items (held_items): an Air Balloon holder is out of reach of Ground moves; Focus Sash around the game's damage step.
+bool Floats(void* fop);
+void BeforeDamageLoss();
+void AfterDamageLoss();
 void MoveStarting(void* attacker, uint16_t move);
 void Appear(void* p);
 void SwitchingOut(void* p);

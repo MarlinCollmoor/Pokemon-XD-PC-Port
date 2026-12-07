@@ -119,7 +119,8 @@ One text or a list (all must be true). `"!"` in front turns it round (`"!contact
 `full_hp not_full_hp hp_below_half hp_above_half hp_below_third` (the user's), `target_full_hp target_hp_below_half`,
 `status_move damaging_move contact physical special sound`, `type:fire` (the move's type), `user_type:ghost`, `target_type:grass`,
 `weather:rain` (`sun rain sand hail none any`), `has_status no_status target_has_status target_no_status` (a status problem),
-`user_has_item user_no_item target_has_item target_no_item`, `first_turn`, `move_has_secondary`, `super_effective not_very_effective`,
+`user_has_item user_no_item target_has_item target_no_item`, `first_turn`, `move_has_secondary`, `super_effective not_very_effective`
+(the move against the target), `super_effective_on_user` (the move against the owner: for `hit` effects, Weakness Policy),
 `move:Hex`, `field:name`.
 
 ## Abilities
@@ -172,6 +173,36 @@ One text or a list (all must be true). `"!"` in front turns it round (`"!contact
 | `half_hp` | a list of blocks that run when a hit takes its owner to half HP or less (it did not faint). `{"switch_out": "user"}` sends the owner back at the END of the move that hurt it (Baton Pass's own switch-out script, where U-turn's runs; Wimp Out / Emergency Exit). Seen to trigger and never to stop the battle; a wild Pokémon with it runs away from the battle (the game's own Teleport ending) |
 | `dancer` | `["Swords Dance", "Dragon Dance"]`: right after another Pokemon uses one of these moves, the first owner of this ability among the others uses the same move at once (its own message, PP line and effects; no turn is used) (Dancer) |
 | `type_by_item` | `[{"item": "Fire Memory", "type": "Fire"}]`: its type follows the item it holds (RKS System). An item the game does not have is left out |
+
+## Held items
+
+A part `"held_items"` gives an item battle effects. The entry's name is an item the game has, or one a mod adds in a data file
+([add-pokemon-moves-items.md](add-pokemon-moves-items.md)). It takes the keys of an ability (above), read for the Pokemon holding the
+item, and three of its own:
+
+```json
+"held_items": {
+  "Life Orb": {
+    "damage_dealt": [{"when": "damaging_move", "mult": 1.3}],
+    "hit_dealt": [{"hurt": 10, "target": "user", "message": "{name} lost some of its HP!"}]
+  },
+  "Choice Scarf": {"choice": "spe", "stat_mods": [{"stat": "spe", "mult": 1.5}]}
+}
+```
+
+| Key | What it does |
+|---|---|
+| `choice` | `"atk"`, `"spa"` or `"spe"`: a Choice item. Its row must copy Choice Band (the game's own move lock comes with it); for `spa` and `spe` the game's Attack x1.5 is left out, and the item's own `stat_mods` gives the boost |
+| `focus_sash` | `true`: at full HP, a hit that would knock the holder out leaves 1 HP (the game's own "hung on using its ..." message), then the item is used up. Copy Focus Band and give the row `"buff": 0`, or its 10 percent chance stays |
+| `air_balloon` | `true`: Ground moves do nothing to the holder (not under Gravity); add a `hit` effect with `remove_item` to pop it |
+
+- `hit_dealt` of an item runs once per move (a spread move hits each target, the item acts once), and not when Sheer Force took the
+  move's extra effect.
+- The item does nothing while its holder has Klutz or is under Embargo. Magic Guard keeps the holder from every `hurt` effect.
+- A row copied from an item of the game keeps that item's own effect; give it `"itemSoubiDataId": 0` to have only these.
+- The port has eleven of its own (Life Orb, Choice Specs, Choice Scarf, Focus Sash, Expert Belt, Muscle Band, Wise Glasses,
+  Weakness Policy, Rocky Helmet, Black Sludge, Air Balloon; `games/xd/src/held_items.cpp`) when the Gen 5-7 Pokemon are on. A mod's
+  entry for one of them replaces the port's.
 
 ## Two-turn moves
 

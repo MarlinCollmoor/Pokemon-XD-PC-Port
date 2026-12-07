@@ -90,7 +90,8 @@ bool ParseCond(Ctx& c, const js::Value& v, Condition& out) {
       {"target_no_status", Cond::TargetNoStatus}, {"user_has_item", Cond::UserHasItem}, {"user_no_item", Cond::UserNoItem},
       {"target_has_item", Cond::TargetHasItem}, {"target_no_item", Cond::TargetNoItem}, {"first_turn", Cond::FirstTurn},
       {"move_has_secondary", Cond::MoveHasSecondary}, {"super_effective", Cond::SuperEffective},
-      {"not_very_effective", Cond::NotVeryEffective}, {"sound", Cond::Sound}, {"punch", Cond::Punch}};
+      {"not_very_effective", Cond::NotVeryEffective}, {"sound", Cond::Sound}, {"punch", Cond::Punch},
+      {"super_effective_on_user", Cond::SuperEffectiveOnUser}};
   for (const auto& p : plain) {
     if (s == p.first && colon == std::string::npos) { out.kind = p.second; return true; }
   }
@@ -359,22 +360,30 @@ void ParseMove(Ctx& c, const std::string& name, const js::Value& v) {
   if (ok) c.defs.moves.push_back(std::move(m));
 }
 
-void ParseAbility(Ctx& c, const std::string& name, const js::Value& v) {
+// into/extra: a held item's effects (ParseHeldItem): the same keys, plus the item's own ones in extra; nothing is added to
+// the abilities.
+bool ParseAbility(Ctx& c, const std::string& name, const js::Value& v, AbilityDef* into = nullptr, const std::set<std::string>* extra = nullptr) {
   AbilityDef a;
   a.name = name; a.mod = c.mod; a.line = static_cast<int>(v.line);
-  if (v.kind != js::Value::Kind::Object) { c.Problem(v.line, "the ability \"" + name + "\" must be an object"); return; }
+  const char* what = into != nullptr ? "held item" : "ability";
+  if (v.kind != js::Value::Kind::Object) { c.Problem(v.line, std::string("the ") + what + " \"" + name + "\" must be an object"); return false; }
   static const std::set<std::string> known = {"id", "text", "switch_in", "end_of_turn", "ko", "contact", "switch_out", "before_move", "damage_dealt",
                                               "damage_taken", "stat_mods", "absorb", "stat_drop_block", "status_block", "priority", "reflect_status",
                                               "remove_secondary", "script", "acts_as", "_note", "unnerve", "disable_on_hit", "poison_any_type", "strong_wind", "infiltrator", "illusion", "berry_eaten", "half_hp", "type_by_item", "hit", "hit_dealt", "fainted", "stat_dropped", "any_faint", "convert", "aura", "breaks_auras",
                                               "immune_moves", "dancer", "accuracy_against", "accuracy_dealt", "crit_when", "contrary", "blocks_priority", "no_contact"};
-  for (const auto& k : v.order) if (!known.count(k)) { c.Problem(v.line, "unknown key \"" + k + "\" in the ability \"" + name + "\""); return; }
+  for (const auto& k : v.order) {
+    if ((!known.count(k) && !(extra != nullptr && extra->count(k))) || (into != nullptr && k == "id")) {
+      c.Problem(v.line, "unknown key \"" + k + "\" in the " + what + " \"" + name + "\"");
+      return false;
+    }
+  }
   double n = 0;
   if (const js::Value* i = Get(v, "id")) {
-    if (!Num(i, n) || (n != 0 && n < 124) || n > 255 || n != std::floor(n)) { c.Problem(v.line, "\"id\" is a whole number from 124 to 255 (0 = the next free number; 77 to 123 belong to the Gen 4 pack)"); return; }
+    if (!Num(i, n) || (n != 0 && n < 124) || n > 255 || n != std::floor(n)) { c.Problem(v.line, "\"id\" is a whole number from 124 to 255 (0 = the next free number; 77 to 123 belong to the Gen 4 pack)"); return false; }
     a.id = static_cast<int>(n);
   }
   if (const js::Value* t = Get(v, "text")) Str(*t, a.text);
-  if (a.text.size() > 60) { c.Problem(v.line, "\"text\" is at most 60 letters"); return; }
+  if (a.text.size() > 60) { c.Problem(v.line, "\"text\" is at most 60 letters"); return false; }
   bool ok = true;
   ok = ParseBlocks(c, Get(v, "switch_in"), a.switchIn, false) && ok;
   ok = ParseBlocks(c, Get(v, "end_of_turn"), a.endOfTurn, false) && ok;
@@ -488,7 +497,32 @@ void ParseAbility(Ctx& c, const std::string& name, const js::Value& v) {
   flag("remove_secondary", a.removesSecondary);
   flag("script", a.script);
   flag("unnerve", a.unnerve); flag("poison_any_type", a.poisonAnyType); flag("strong_wind", a.strongWind); flag("infiltrator", a.infiltrator); flag("illusion", a.illusion);
-  if (ok) c.defs.abilities.push_back(std::move(a));
+  if (!ok) return false;
+  if (into != nullptr) *into = std::move(a);
+  else c.defs.abilities.push_back(std::move(a));
+  return true;
+}
+
+// "held_items": { "Life Orb": { "damage_dealt": [...], "hit_dealt": [...] } }. The name is an item the game or a mod has
+// (a mod adds its own item in a data file, see add-pokemon-moves-items.md).
+void ParseHeldItem(Ctx& c, const std::string& name, const js::Value& v) {
+  ItemDef d;
+  d.name = name; d.mod = c.mod; d.line = static_cast<int>(v.line);
+  int64_t id = 0;
+  if (!c.resolve("item", name, id) || id <= 0) { c.Problem(v.line, "the held item \"" + name + "\" is no item of the game or of a mod"); return; }
+  d.item = static_cast<int>(id);
+  static const std::set<std::string> extra = {"choice", "focus_sash", "air_balloon"};
+  if (!ParseAbility(c, name, v, &d.fx, &extra)) return;
+  if (const js::Value* ch = Get(v, "choice")) {
+    std::string st;
+    const int stat = Str(*ch, st) ? StatNumber(st) : 0;
+    if (stat != 1 && stat != 3 && stat != 4) { c.Problem(ch->line, "\"choice\" is the stat the item raises: \"atk\", \"spa\" or \"spe\""); return; }
+    d.choiceStat = stat;
+  }
+  auto flag = [&](const char* k, bool& out) { if (const js::Value* f = Get(v, k)) out = f->kind == js::Value::Kind::Bool && f->boolean; };
+  flag("focus_sash", d.focusSash);
+  flag("air_balloon", d.airBalloon);
+  c.defs.items.push_back(std::move(d));
 }
 
 void ParseHidden(Ctx& c, const js::Value& v) {
@@ -539,13 +573,14 @@ void ParseFile(const std::string& mod, const std::string& file, const std::strin
   for (const auto& key : root.order) {
     const js::Value& v = root.fields.at(key);
     if (key == "_note") continue;
-    if (key != "moves" && key != "abilities" && key != "rule_sets" && key != "hidden_abilities") { c.Problem(v.line, "unknown part \"" + key + "\" (moves, abilities, rule_sets, hidden_abilities)"); continue; }
+    if (key != "moves" && key != "abilities" && key != "rule_sets" && key != "hidden_abilities" && key != "held_items") { c.Problem(v.line, "unknown part \"" + key + "\" (moves, abilities, held_items, rule_sets, hidden_abilities)"); continue; }
     if (v.kind != js::Value::Kind::Object) { c.Problem(v.line, "\"" + key + "\" must be an object"); continue; }
     if (key == "hidden_abilities") { ParseHidden(c, v); continue; }
     for (const auto& name : v.order) {
       const js::Value& item = v.fields.at(name);
       if (key == "moves") ParseMove(c, name, item);
       else if (key == "abilities") ParseAbility(c, name, item);
+      else if (key == "held_items") ParseHeldItem(c, name, item);
       else ParseRuleSet(c, name, item);
     }
   }
@@ -581,6 +616,17 @@ void Finish(Defs& defs) {
     kept.push_back(a);
   }
   defs.abilities = std::move(kept);
+  std::vector<ItemDef> items;
+  for (auto& d : defs.items) {
+    auto it = std::find_if(items.begin(), items.end(), [&](const ItemDef& o) { return o.item == d.item; });
+    if (it != items.end()) {
+      defs.problems.push_back(d.mod + ": the held item \"" + d.name + "\" is defined by \"" + it->mod + "\" too; the later one is used");
+      *it = std::move(d);
+    } else {
+      items.push_back(std::move(d));
+    }
+  }
+  defs.items = std::move(items);
 }
 
 namespace {
@@ -640,6 +686,12 @@ uint64_t Digest(const Defs& d) {
     if (!(a.unnerve || a.disableOnHit || a.poisonAnyType || a.strongWind || a.infiltrator || a.illusion || !a.berryEaten.empty() || !a.halfHp.empty() || !a.typeByItem.empty() || !a.dancer.empty())) continue;
     h.Add(0x0711u); h.Add(static_cast<uint64_t>(a.id)); h.Add(a.unnerve); h.Add(static_cast<uint64_t>(a.disableOnHit)); h.Add(a.poisonAnyType); h.Add(a.strongWind); h.Add(a.infiltrator); if (a.illusion) h.Add(0x0716u); for (int dm : a.dancer) h.Add(static_cast<uint64_t>(dm));
     h.Add(a.berryEaten); h.Add(a.halfHp); for (const auto& t : a.typeByItem) { h.Add(static_cast<uint64_t>(t.item)); h.Add(static_cast<uint64_t>(t.type)); }
+  }
+  for (const auto& it : d.items) {
+    const AbilityDef* a = &it.fx;
+    h.Add(0x0720u); h.Add(static_cast<uint64_t>(it.item)); h.Add(static_cast<uint64_t>(it.choiceStat)); h.Add(it.focusSash); h.Add(it.airBalloon);
+    h.Add(a->switchIn); h.Add(a->endOfTurn); h.Add(a->contact); h.Add(a->hit); h.Add(a->hitDealt); h.Add(a->damageDealt); h.Add(a->damageTaken);
+    for (const auto& s : a->statMods) { h.Add(static_cast<uint64_t>(s.stat)); h.Add(static_cast<uint64_t>(s.percent)); h.Add(s.when); }
   }
   for (const auto& kv : d.hiddenNat) { h.Add(0x0712u); h.Add(static_cast<uint64_t>(kv.first)); h.Add(static_cast<uint64_t>(kv.second)); }
   for (const auto& kv : d.hiddenRow) { h.Add(0x0713u); h.Add(static_cast<uint64_t>(kv.first)); h.Add(static_cast<uint64_t>(kv.second)); }

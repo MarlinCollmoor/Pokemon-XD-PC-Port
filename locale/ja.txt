@@ -6398,6 +6398,9 @@
 = Purify at once
 > すぐに リライブ
 
+= Heal party
+> てもちを かいふく
+
 = ×%d
 > ×%d
 
@@ -6424,6 +6427,9 @@
 
 = A opens the heart of every Shadow POKéMON in your party: purify them at the next chance.
 > Aで てもちの ダーク ポケモン みんなの こころが ひらきます。つぎの きかいに リライブしてください。
+
+= A heals every POKéMON in your party, just like a healing machine: HP, PP and status.
+> Aで てもちの ポケモン みんなを かいふくマシンと おなじように かいふくします。HP、PP、じょうたいも なおります。
 
 = Not in this version yet: the game has no safe switch for this.
 > この バージョンでは まだ つかえません。ゲームに あんぜんな スイッチが ありません。
@@ -6511,6 +6517,12 @@
 
 = Every heart in your party will be open.
 > てもちの こころが すべて ひらきます。
+
+= Your party is fully healed.
+> てもちの ポケモンが げんきに なりました。
+
+= Not during a battle.
+> バトルちゅうは できません。
 
 = the cheat menu key
 > チートメニューの キー

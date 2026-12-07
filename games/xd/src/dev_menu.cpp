@@ -126,6 +126,7 @@ void pokemon_SetPokemonWazaDataId(void* pokemon, u32 index, u16 waza);
 void pokemon_SetPokemonWazaPp(void* pokemon, u32 index, u8 pp);
 u8 wazaDB_GetPp(u16 waza);
 void pokemonAllKaihuku(void* pokemon);
+void recoveryPokemon(void);
 u8 pokemon_GetPokemonWazaPp(void* pokemon, u32 index);
 void* fightFloorGetFightOutBanmeToValidFightOutPokemon(void* floor, u16 banme);
 void fightOutPokemonWriteJoutaiDataId(void* fop, u16 id, u32 value);
@@ -782,6 +783,24 @@ void Perform(const std::string& action) {
       }
     }
     sStatus = "purify: " + std::to_string(n) + " heart(s) opened";
+  } else if (k == "healparty") {
+    // The battle keeps its own copy of the party, so a heal in the middle of one would be lost or undone.
+    if (fightIsFight() != 0) {
+      sStatus = "healparty: not during a battle";
+      std::fprintf(stderr, "[dev menu] %s\n", sStatus.c_str());
+      return;
+    }
+    // The healing machines' own routine: HP, PP and status of every Pokemon in the party.
+    recoveryPokemon();
+    int n = 0;
+    for (u16 slot = 0; slot < 6; slot++) {
+      void* p = reinterpret_cast<void*>(heroGetStatus(nullptr, 3, slot));
+      if (p == nullptr || pokemonBiosGetPokemonDataId(p) == 0) continue;
+      std::fprintf(stderr, "[dev menu] healparty: party slot %d HP %ld/%ld%c", slot + 1, static_cast<long>(pokemon_GetHp(p)),
+                   static_cast<long>(pokemon_GetMaxHp(p)), 10);
+      n++;
+    }
+    sStatus = "healparty: " + std::to_string(n) + " Pokemon healed";
   } else if (k == "win") {
     if (dbgMenuFightStopHostWin() < 0) sStatus = "not in a battle";
   } else if (k == "save") {

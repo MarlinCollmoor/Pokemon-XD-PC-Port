@@ -6399,6 +6399,9 @@
 = Purify at once
 > Sofort läutern
 
+= Heal party
+> Team heilen
+
 = ×%d
 > ×%d
 
@@ -6425,6 +6428,9 @@
 
 = A opens the heart of every Shadow POKéMON in your party: purify them at the next chance.
 > A öffnet das Herz jedes Crypto-Pokémon im Team: Läutern Sie sie bei nächster Gelegenheit.
+
+= A heals every POKéMON in your party, just like a healing machine: HP, PP and status.
+> A heilt jedes Pokémon im Team wie eine Heilmaschine: KP, AP und Status.
 
 = Not in this version yet: the game has no safe switch for this.
 > Noch nicht in dieser Version: Das Spiel hat dafür keinen sicheren Schalter.
@@ -6512,6 +6518,12 @@
 
 = Every heart in your party will be open.
 > Jedes Herz im Team wird offen sein.
+
+= Your party is fully healed.
+> Ihr Team ist vollständig geheilt.
+
+= Not during a battle.
+> Nicht während eines Kampfes.
 
 = the cheat menu key
 > die Cheat-Menü-Taste

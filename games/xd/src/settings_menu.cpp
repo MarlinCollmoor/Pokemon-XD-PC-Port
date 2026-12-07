@@ -125,6 +125,7 @@ u8 GSsndPlayNow(u32 id);
 s32 winSpriteGetLayerID(void* window, void* sprite);
 void* GSgfxLayerFindByID(intptr_t id);
 s32 GSfloorGetCurrent(void);
+u8 fightIsFight(void);
 s32 floorGetNextChangeID(void);
 int floorGetFloorState(void);
 const char* PortXD_DiscPath(void);

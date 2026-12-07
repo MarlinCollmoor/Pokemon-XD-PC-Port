@@ -6399,6 +6399,9 @@
 = Purify at once
 > Purificar al instante
 
+= Heal party
+> Curar equipo
+
 = ×%d
 > ×%d
 
@@ -6425,6 +6428,9 @@
 
 = A opens the heart of every Shadow POKéMON in your party: purify them at the next chance.
 > A abre el corazón de cada Pokémon Oscuro de tu equipo: purifícalos en cuanto puedas.
+
+= A heals every POKéMON in your party, just like a healing machine: HP, PP and status.
+> A cura a todos los Pokémon de tu equipo, igual que una máquina de curación: PS, PP y estado.
 
 = Not in this version yet: the game has no safe switch for this.
 > Aún no en esta versión: el juego no tiene un interruptor seguro para esto.
@@ -6512,6 +6518,12 @@
 
 = Every heart in your party will be open.
 > Todos los corazones de tu equipo estarán abiertos.
+
+= Your party is fully healed.
+> Tu equipo está totalmente curado.
+
+= Not during a battle.
+> No durante un combate.
 
 = the cheat menu key
 > la tecla del menú de trucos

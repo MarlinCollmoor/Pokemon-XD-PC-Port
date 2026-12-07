@@ -4,7 +4,7 @@ using bag::kArrows;
 const uint8_t kWhite[4] = {0xF0, 0xF0, 0xF0, 0xFF};
 const uint8_t kGrey[4] = {0x80, 0x80, 0x84, 0xFF};
 
-enum class Kind { Toggle, Choice, Picker, Candy, Coupons, Purify };
+enum class Kind { Toggle, Choice, Picker, Candy, Coupons, Purify, Heal };
 struct CRow {
   const char* setting;
   const char* (*label)();
@@ -38,6 +38,7 @@ const CRow kCheatRows[] = {
     {"cheats.no_damage", [] { return Tr("No damage taken"); }, Kind::Toggle, 3},
     {"cheats.win_battles", [] { return Tr("Win every battle"); }, Kind::Toggle, 3},
     {nullptr, [] { return Tr("Purify at once"); }, Kind::Purify, 3},
+    {nullptr, [] { return Tr("Heal party"); }, Kind::Heal, 3},
 };
 constexpr int kRowCount = static_cast<int>(sizeof kCheatRows / sizeof kCheatRows[0]);
 
@@ -236,6 +237,7 @@ std::string ValueTextOf(const CRow& r) {
 std::string DescriptionOf(const CRow& r) {
   if (r.kind == Kind::Picker) return Tr("Pick any item and how many: they go into your BAG.");
   if (r.kind == Kind::Purify) return Tr("A opens the heart of every Shadow POKéMON in your party: purify them at the next chance.");
+  if (r.kind == Kind::Heal) return Tr("A heals every POK\xC3\xA9MON in your party, just like a healing machine: HP, PP and status.");
   if (RowMissing(r)) return Tr("Not in this version yet: the game has no safe switch for this.");
   if (r.kind == Kind::Candy) return Fmt(Tr("Left / right: how many. A puts them into your BAG (%s)."), CandyLabel().c_str());
   if (r.kind == Kind::Coupons) return Fmt(Tr("You have %s. Left / right: how many. A adds them to your POK\xC3\xA9 COUPONS."), Thousands(Coupons()).c_str());
@@ -324,7 +326,7 @@ float RowTop(int i) { return bag::kRowTop + bag::kPitch * static_cast<float>(i);
 void DrawCheatRow(ImDrawList* dl, const Screen& sc, float top, const CRow& r, bool sel) {
   const bool grey = RowGrey(r);
   const std::string v = ValueTextOf(r);
-  if (r.kind == Kind::Picker || r.kind == Kind::Purify) {
+  if (r.kind == Kind::Picker || r.kind == Kind::Purify || r.kind == Kind::Heal) {
     bag::DrawRow(dl, sc, top, RowLabel(r), "", "", sel, false, grey ? kGrey : nullptr);
     fit::Art(321.f, top + 3.f, 22.f, 22.f, "A button");
     if (!fit::sFit.noDraw) kit::Key(dl, sc, 331.f, top + 14.f, "A", 1.1f);
@@ -607,6 +609,17 @@ bool Frame(void*, const PortMenuInput* in) {
           const bool done = PortXD_CheatDo("purify") != 0;
           Say(done ? Tr("Every heart in your party will be open.") : Tr("Not possible now."));
           sound = done ? kSoundChoose : kSoundBack;
+        }
+      } else if (r.kind == Kind::Heal) {
+        if (a) {
+          if (fightIsFight() != 0) {
+            Say(Tr("Not during a battle."));
+            sound = kSoundBack;
+          } else {
+            const bool done = PortXD_CheatDo("healparty") != 0;
+            Say(done ? Tr("Your party is fully healed.") : Tr("Not possible now."));
+            sound = done ? kSoundChoose : kSoundBack;
+          }
         }
       } else if (r.kind == Kind::Candy) {
         if (dir != 0 && !click) {

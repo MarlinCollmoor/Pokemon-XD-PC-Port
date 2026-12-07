@@ -1,4 +1,5 @@
 #include "script_teams.h"
+#include "xd_orre_master.h"
 
 #include <dolphin/types.h>
 
@@ -221,7 +222,7 @@ static void ShadowRematch(u16 id, u16 encountId) {
     }
 }
 
-extern "C" void fightTrainerCreateFightTrainerDataIdToHero(u16 id, s32 allowNoAi, void* hero, u16 encountId) {
+static void CreateTrainerHero(u16 id, s32 allowNoAi, void* hero, u16 encountId) {
     ShadowRematch(id, encountId);
     if (!xd::teams::Armed()) {
         PortXD_RealCreateTrainerHero(id, allowNoAi, hero, encountId);
@@ -302,6 +303,13 @@ extern "C" void fightTrainerCreateFightTrainerDataIdToHero(u16 id, s32 allowNoAi
     }
     std::fprintf(stderr, "[teams] set_trainer_team: trainer %u (place %d of battle %u) builds a team of %zu\n", id, slot, enc, team.members.size());
     PortXD_RealCreateTrainerHero(id, allowNoAi, hero, encountId);
+}
+
+// Every trainer team the game builds comes here (the battle, and the Orre Colosseum's team preview before it); the
+// Orre Colosseum's Master rank sets its own levels afterwards (orre_master.cpp).
+extern "C" void fightTrainerCreateFightTrainerDataIdToHero(u16 id, s32 allowNoAi, void* hero, u16 encountId) {
+    CreateTrainerHero(id, allowNoAi, hero, encountId);
+    xd::orre::AfterTrainerBuilt(id, hero, encountId != 0 ? encountId : fightGetFightEncountDataId());
 }
 
 extern "C" void heroBiosCopy(void* dst, void* src);

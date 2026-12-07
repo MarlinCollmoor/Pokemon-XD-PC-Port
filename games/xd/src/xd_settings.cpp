@@ -12,6 +12,7 @@ namespace xd_settings {
 namespace es = engine::settings;
 
 static void RegisterCheats(es::Registry& registry);
+static void RegisterOrreMaster(es::Registry& registry);
 
 // The Harder settings (games/xd/src/hard_mode.cpp). Plain settings rather than New Game rules, so they can be turned on
 // for a save that already exists; read when the game starts.
@@ -107,6 +108,7 @@ void Register(es::Registry& registry) {
   RegisterHarder(registry);
   RegisterIvEvPage(registry);
   RegisterReusableTms(registry);
+  RegisterOrreMaster(registry);
   registry.Add(D::Enum("system.language", C::System, "Language",
                        "The language of the game's texts, menus and pictures. English (US) is the USA game as it is. The "
                        "others come from the European (PAL) copy of the game, added on the launcher's Extra assets page "
@@ -175,6 +177,29 @@ void Register(es::Registry& registry) {
                    .ForGames({kGameId})
                    .Implemented());
   RegisterCheats(registry);
+}
+
+// The Orre Colosseum's Master rank (games/xd/src/orre_master.cpp).
+static void RegisterOrreMaster(es::Registry& registry) {
+  using D = es::Definition;
+  using C = es::Category;
+  registry.Add(D::Bool("gameplay.orre_master", C::Gameplay, "Orre Colosseum: Master rank",
+                       "Once all seven challenges of the Orre Colosseum are won, each challenge has four new trainers whose "
+                       "teams are about as strong as they get: level 80 or your highest level, perfect individual values, "
+                       "Mega Evolution, legendary Pokemon, and Primal Groudon, Primal Kyogre, Mega Mewtwo and Mega Rayquaza "
+                       "in the last challenge. Their Megas happen as they come in, so a trainer can have several. Works "
+                       "with a save you already have; needs the Gen 5-7 Pokemon, not on Pokemon XG. Off: the Colosseum's "
+                       "own trainers.",
+                       false, false)
+                   .OriginalNote("the Orre Colosseum's own trainers.")
+                   .ForGames({kGameId})
+                   .Implemented());
+  registry.Add(D::Bool("gameplay.orre_master_two_megas", C::Gameplay, "Master rank: two Megas for you",
+                       "In the Orre Colosseum's Master battles you may Mega Evolve two of your Pokemon instead of one.",
+                       false, false)
+                   .OriginalNote("one Mega Evolution a battle.")
+                   .ForGames({kGameId})
+                   .Implemented());
 }
 
 static void RegisterCheats(es::Registry& registry) {

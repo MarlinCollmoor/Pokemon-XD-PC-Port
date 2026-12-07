@@ -5,6 +5,7 @@
 #include "xd_gen57.h"
 #include "xd_gen4.h"
 #include "xd_challenges.h"
+#include "xd_orre_master.h"
 
 #include <dolphin/pad.h>
 #include <imgui.h>
@@ -110,7 +111,12 @@ bool IsFormed(void* fop) { for (int i = 0; i < sFormedCount; i++) if (sFormed[i]
 
 bool sArmed = false;
 bool sFriendApplying = false;
-bool sUsed[2] = {false, false};
+// The Mega Evolutions each side has used this battle (side 0 is yours) and how many it may: one, or two for your side
+// in the Orre Colosseum's Master battles with gameplay.orre_master_two_megas. The foes' Megas as they come in there
+// (EntryPrimal) are not counted.
+int sMegas[2] = {0, 0};
+int MegasAllowed(int side) { return side == 0 ? xd::orre::PlayerMegas() : 1; }
+bool MegaLeft(int side) { return sMegas[side] < MegasAllowed(side); }
 void* sPending[4] = {nullptr, nullptr, nullptr, nullptr};
 bool sChoiceMega[4] = {false, false, false, false};
 void* sSeen[16];
@@ -431,7 +437,7 @@ extern "C" void* PortXD_RealActionWaza(void* fop, int32_t a, int32_t kind, int32
 extern "C" void* fightOutPokemonCreateFightActionAttackWaza(void* fop, int32_t a, int32_t kind, int32_t c, void* data, int32_t waza, uint16_t target,
                                                             int8_t banme, uint8_t autoMake) {
   void* r = PortXD_RealActionWaza(fop, a, kind, c, data, waza, target, banme, autoMake);
-  if (xd::forms::MegaRule() && !sFriendApplying && MegaFormFor(fop) != nullptr && !sUsed[SideOf(fop)]) {
+  if (xd::forms::MegaRule() && !sFriendApplying && MegaFormFor(fop) != nullptr && MegaLeft(SideOf(fop))) {
     if (sArmed || TestArm()) Mark(fop, true);
     sArmed = false;
   }
@@ -445,7 +451,7 @@ bool MegaRule() { return Loaded() && xd::challenges::Active("mega_evolution"); }
 void BattleEnded() {
   xd::megafx::Reset();
   sArmed = false;
-  sUsed[0] = sUsed[1] = false;
+  sMegas[0] = sMegas[1] = 0;
   for (int i = 0; i < 4; i++) { sPending[i] = nullptr; sChoiceMega[i] = false; }
   sSeenCount = 0;
   sGivenCount = 0;
@@ -457,7 +463,7 @@ void BattleEnded() {
 void SetFriendApplying(bool on) { sFriendApplying = on; }
 
 void FriendMega(void* fop) {
-  if (MegaRule() && MegaFormFor(fop) != nullptr && !sUsed[SideOf(fop)]) Mark(fop, false);
+  if (MegaRule() && MegaFormFor(fop) != nullptr && MegaLeft(SideOf(fop))) Mark(fop, false);
 }
 
 bool TakeChoiceMega(void* fop) {
@@ -474,7 +480,7 @@ void TurnStart() {
     for (uint8_t b = 0; b < 4; b++) {
       void* fop = fightFloorGetFightOutBanmeToValidFightOutPokemon(nullptr, b);
       if (fop == nullptr || sPending[b] != nullptr) continue;
-      if (fightOutPokemonIsGcHeroFightOutPokemon(fop) || sUsed[SideOf(fop)]) continue;
+      if (fightOutPokemonIsGcHeroFightOutPokemon(fop) || !MegaLeft(SideOf(fop))) continue;
       GiveBossStone(fop);
       if (MegaFormFor(fop) != nullptr) { sPending[b] = fop; sChoiceMega[b] = false; }
     }
@@ -485,8 +491,8 @@ void TurnStart() {
     sPending[b] = nullptr;
     sChoiceMega[b] = false;
     const Form* f = MegaFormFor(fop);
-    if (f == nullptr || sUsed[SideOf(fop)]) continue;
-    sUsed[SideOf(fop)] = true;
+    if (f == nullptr || !MegaLeft(SideOf(fop))) continue;
+    sMegas[SideOf(fop)]++;
     xd::megafx::Begin(fop);
     if (f->move != 0) {
       Say(kTextWish, fop);
@@ -501,6 +507,25 @@ void TurnStart() {
 void EntryPrimal(void* fop) {
   if (!Loaded() || fop == nullptr) return;
   if (fightOutPokemonIsUseHensinBuff(fop)) return;
+  // The Orre Colosseum's Master battles: a foe holding its Mega Stone (or Rayquaza knowing Dragon Ascent) Mega Evolves
+  // as it comes in, like a Primal, so a boss trainer can field several Megas. It happens with the Mega Evolution rule
+  // off too: the Master rank is its own choice. Your side keeps its own allowance (MegaLeft).
+  if (xd::orre::FoeMegaOnEntry() && !fightOutPokemonIsGcHeroFightOutPokemon(fop) && SideOf(fop) == 1) {
+    if (const Form* mf = MegaFormFor(fop)) {
+      xd::megafx::Begin(fop);
+      if (mf->move != 0) {
+        Say(kTextWish, fop);
+      } else {
+        void* idata = itemDataBiosGetPtr(static_cast<uint16_t>(mf->stone));
+        Say(kTextReact, fop, idata != nullptr ? GSmsgGetGSchar(itemDataBiosGetName(idata)) : nullptr);
+      }
+      if (SwapTo(fop, *mf, kTextMega, false)) {
+        std::fprintf(stderr, "[forms] Master battle %u: a foe Mega Evolves as it comes in (%s)\n",
+                     static_cast<unsigned>(fightGetFightEncountDataId()), mf->key.c_str());
+      }
+      return;
+    }
+  }
   const uint32_t item = fightOutPokemonGetSoubiItemDataId(fop);
   if (item == 0) return;
   const uint32_t base = BaseOf(figthOutPokemonGetPokemonDataId(fop));
@@ -734,7 +759,7 @@ void RowCleanup() {
 
 int RowState() {
   if (!sShifted) return 0;
-  return sUsed[0] ? 3 : (sArmed ? 2 : 1);
+  return !MegaLeft(0) ? 3 : (sArmed ? 2 : 1);
 }
 }
 
@@ -847,7 +872,7 @@ namespace {
 const xd::savestate::BytesFeature sStateFeature(
     "forms_battle",
     [](portstate::Out& o) {
-      o.raw(sFormed, sizeof sFormed); o.pod(sFormedCount); o.pod(sArmed); o.pod(sFriendApplying); o.raw(sUsed, sizeof sUsed);
+      o.raw(sFormed, sizeof sFormed); o.pod(sFormedCount); o.pod(sArmed); o.pod(sFriendApplying); o.raw(sMegas, sizeof sMegas);
       o.raw(sPending, sizeof sPending); o.raw(sChoiceMega, sizeof sChoiceMega); o.raw(sSeen, sizeof sSeen); o.pod(sLastTurn);
       o.pod(sSeenCount); o.raw(sGiven, sizeof sGiven); o.pod(sGivenCount);
       std::lock_guard<std::mutex> l(sRowLock);
@@ -856,7 +881,7 @@ const xd::savestate::BytesFeature sStateFeature(
       for (const auto& p : sSavedY) { o.pod(p.first); o.pod(p.second); }
     },
     [](portstate::In& in) {
-      in.raw(sFormed, sizeof sFormed); sFormedCount = in.pod<int>(); sArmed = in.pod<bool>(); sFriendApplying = in.pod<bool>(); in.raw(sUsed, sizeof sUsed);
+      in.raw(sFormed, sizeof sFormed); sFormedCount = in.pod<int>(); sArmed = in.pod<bool>(); sFriendApplying = in.pod<bool>(); in.raw(sMegas, sizeof sMegas);
       in.raw(sPending, sizeof sPending); in.raw(sChoiceMega, sizeof sChoiceMega); in.raw(sSeen, sizeof sSeen); sLastTurn = in.pod<int>();
       sSeenCount = in.pod<int>(); in.raw(sGiven, sizeof sGiven); sGivenCount = in.pod<int>();
       std::lock_guard<std::mutex> l(sRowLock);

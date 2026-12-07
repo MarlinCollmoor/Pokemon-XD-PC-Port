@@ -146,6 +146,10 @@ s32 dbgMenuGetLayerID(void);
 void dbgMenuSetLayerID(s32 id);
 void dbgMenuFlagSetEtc(s32 index);
 s32 dbgMenuFightEncount(u16 id);
+void* fightGetMenuCtrlHero(void);
+void fightSetMenuCtrlHero(void* hero);
+void* heroBiosGetPokemonPtr(void* hero, u16 index);
+void pokemonInit(void* pokemon);
 s32 dbgMenuFightStopHostWin(void);
 s32 dbgMenuFightStopHostLose(void);
 s32 dbgMenuFightStopTimeOut(void);
@@ -358,7 +362,20 @@ void Perform(const std::string& action) {
       sStatus = "already in a battle";
       return;
     }
-    dbgMenuFightEncount(static_cast<u16>(Num(w, 1)));
+    const u16 id = static_cast<u16>(Num(w, 1));
+    // An Orre Colosseum battle (kind 6 or 7) takes your side from the Colosseum's team menu: give it your first four,
+    // as that menu would (menuOrreColosseum.cpp), or your side has no Pokemon.
+    if (FightEncountData* d = fightEncountDataBiosGetPtr(id); d != nullptr && (fightEncountDataBiosGetFightKind(d) == 6 || fightEncountDataBiosGetFightKind(d) == 7)) {
+      void* team = fightGetMenuCtrlHero();
+      const uintptr_t hero = savedataGetStatus(0, 2);
+      if (team != nullptr && hero != 0) {
+        std::memcpy(team, reinterpret_cast<const void*>(hero), 0x978);
+        for (u16 i = 4; i < 6; i++) pokemonInit(heroBiosGetPokemonPtr(team, i));
+        fightSetMenuCtrlHero(team);
+        std::fprintf(stderr, "[dev menu] battle %u: an Orre Colosseum battle, your first four Pokemon fight\n", id);
+      }
+    }
+    dbgMenuFightEncount(id);
   } else if (k == "fight") {
     const std::string how = w.size() > 1 ? w[1] : "";
     const s32 r = how == "win" ? dbgMenuFightStopHostWin() : how == "lose" ? dbgMenuFightStopHostLose()
